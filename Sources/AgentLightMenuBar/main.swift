@@ -16,6 +16,7 @@ final class StatusBarAppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem!
     private var popover: NSPopover!
     private let viewModel = StatusBarViewModel()
+    private let loginItem = LoginItemModel()
     private var server: AgentStatusHTTPServer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -33,7 +34,7 @@ final class StatusBarAppDelegate: NSObject, NSApplicationDelegate {
         popover = NSPopover()
         popover.behavior = .transient
         popover.contentSize = NSSize(width: 370, height: 460)
-        popover.contentViewController = NSHostingController(rootView: AgentPopover(viewModel: viewModel))
+        popover.contentViewController = NSHostingController(rootView: AgentPopover(viewModel: viewModel, loginItem: loginItem))
 
         viewModel.onChange = { [weak self] in self?.updateIcon() }
         viewModel.startPolling(port: port)
@@ -44,6 +45,7 @@ final class StatusBarAppDelegate: NSObject, NSApplicationDelegate {
         if popover.isShown {
             popover.performClose(nil)
         } else {
+            loginItem.refresh()
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
             popover.contentViewController?.view.window?.becomeKey()
         }
@@ -92,6 +94,7 @@ final class StatusBarViewModel: ObservableObject {
 
 private struct AgentPopover: View {
     @ObservedObject var viewModel: StatusBarViewModel
+    let loginItem: LoginItemModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -128,6 +131,8 @@ private struct AgentPopover: View {
                 }
             }
 
+            Divider()
+            LoginItemRow(model: loginItem)
             Divider()
             HStack {
                 Text("Click an agent to copy its session details")

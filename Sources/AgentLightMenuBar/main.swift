@@ -70,7 +70,8 @@ final class StatusBarViewModel: ObservableObject {
         self.port = port
         refresh()
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            self?.refresh()
+            // Scheduled on the main run loop, so it always fires on the main actor.
+            MainActor.assumeIsolated { self?.refresh() }
         }
     }
 
@@ -78,9 +79,7 @@ final class StatusBarViewModel: ObservableObject {
         let endpoint = URL(string: "http://127.0.0.1:\(port)/v1/sessions")!
         URLSession.shared.dataTask(with: endpoint) { [weak self] data, _, _ in
             guard let data else { return }
-            let decoder = JSONDecoder()
-            decoder.keyDecodingStrategy = .convertFromSnakeCase
-            guard let sessions = try? decoder.decode([AgentSession].self, from: data) else { return }
+            guard let sessions = try? AgentStatusJSON.makeDecoder().decode([AgentSession].self, from: data) else { return }
             Task { @MainActor [weak self] in
                 self?.sessions = sessions
                 self?.onChange?()

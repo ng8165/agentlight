@@ -2,22 +2,24 @@ import Foundation
 import Network
 
 public final class AgentStatusHTTPServer: @unchecked Sendable {
-    public let port: UInt16
+    /// The listening port. When created with port 0, this is 0 until the system assigns one.
+    public var port: UInt16 { listener.port?.rawValue ?? requestedPort }
+    private let requestedPort: UInt16
     private let listener: NWListener
     private let queue = DispatchQueue(label: "com.agentlight.http-server")
     private let store: AgentStateStore
-    private let encoder = JSONEncoder()
-    private let decoder = JSONDecoder()
+    private let encoder = AgentStatusJSON.makeEncoder()
+    private let decoder = AgentStatusJSON.makeDecoder()
     private var isRunning = false
 
     public init(port: UInt16 = 43999, store: AgentStateStore = AgentStateStore()) throws {
-        self.port = port
+        self.requestedPort = port
         self.store = store
-        encoder.keyEncodingStrategy = .convertToSnakeCase
-        decoder.keyDecodingStrategy = .convertFromSnakeCase
         guard let nwPort = NWEndpoint.Port(rawValue: port) else { throw ServerError.invalidPort }
-        self.listener = try NWListener(using: .tcp, on: nwPort)
-        listener.parameters.requiredLocalEndpoint = .hostPort(host: NWEndpoint.Host("127.0.0.1"), port: nwPort)
+        // The listener copies its parameters, so the loopback restriction must be set first.
+        let parameters = NWParameters.tcp
+        parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: nwPort)
+        self.listener = try NWListener(using: parameters)
     }
 
     public func start() {
@@ -47,6 +49,8 @@ public final class AgentStatusHTTPServer: @unchecked Sendable {
 }
 
 private final class HTTPConnection: @unchecked Sendable {
+    private static let maximumRequestSize = 1_048_576
+
     private let connection: NWConnection
     private let store: AgentStateStore
     private let encoder: JSONEncoder
@@ -66,38 +70,41 @@ private final class HTTPConnection: @unchecked Sendable {
     }
 
     private func receive() {
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { [weak self] data, _, isComplete, error in
-            guard let self, !self.didRespond else { return }
-            if let data { self.buffer.append(data) }
-            if let request = self.parseRequest() {
-                self.respond(to: request)
-            } else if isComplete || error != nil {
-                self.respond(status: 400, body: ["error": "invalid HTTP request"])
-            } else {
-                self.receive()
+        // Nothing else owns this object, so the pending callback must keep it alive.
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { [self] data, _, isComplete, error in
+            guard !didRespond else { return }
+            if let data { buffer.append(data) }
+            switch parseRequest() {
+            case .complete(let request):
+                respond(to: request)
+            case .incomplete where !isComplete && error == nil && buffer.count <= Self.maximumRequestSize:
+                receive()
+            case .incomplete, .invalid:
+                respond(status: 400, body: ["error": "invalid HTTP request"])
             }
         }
     }
 
-    private func parseRequest() -> HTTPRequest? {
-        guard let separator = buffer.range(of: Data("\r\n\r\n".utf8)) else { return nil }
+    private func parseRequest() -> ParseResult {
+        guard let separator = buffer.range(of: Data("\r\n\r\n".utf8)) else { return .incomplete }
         let headerData = buffer[..<separator.lowerBound]
-        guard let headerString = String(data: headerData, encoding: .utf8) else { return nil }
+        guard let headerString = String(data: headerData, encoding: .utf8) else { return .invalid }
         let lines = headerString.components(separatedBy: "\r\n")
-        guard let requestLine = lines.first else { return nil }
+        guard let requestLine = lines.first else { return .invalid }
         let requestParts = requestLine.split(separator: " ")
-        guard requestParts.count >= 2 else { return nil }
+        guard requestParts.count >= 2 else { return .invalid }
 
         var headers: [String: String] = [:]
         for line in lines.dropFirst() {
             let parts = line.split(separator: ":", maxSplits: 1).map(String.init)
             if parts.count == 2 { headers[parts[0].lowercased()] = parts[1].trimmingCharacters(in: .whitespaces) }
         }
-        let contentLength = Int(headers["content-length"] ?? "0") ?? 0
+        guard let contentLength = Int(headers["content-length"] ?? "0"),
+              (0...Self.maximumRequestSize).contains(contentLength) else { return .invalid }
         let bodyStart = separator.upperBound
-        guard buffer.count >= bodyStart + contentLength else { return nil }
+        guard buffer.count >= bodyStart + contentLength else { return .incomplete }
         let body = Data(buffer[bodyStart..<(bodyStart + contentLength)])
-        return HTTPRequest(method: String(requestParts[0]), path: String(requestParts[1]), body: body)
+        return .complete(HTTPRequest(method: String(requestParts[0]), path: String(requestParts[1]), body: body))
     }
 
     private func respond(to request: HTTPRequest) {
@@ -134,7 +141,13 @@ private final class HTTPConnection: @unchecked Sendable {
         let response = "HTTP/1.1 \(status) \(reason)\r\nContent-Type: application/json\r\nContent-Length: \(bodyData.count)\r\nConnection: close\r\n\r\n"
         var data = Data(response.utf8)
         data.append(bodyData)
-        connection.send(content: data, completion: .contentProcessed { [weak self] _ in self?.connection.cancel() })
+        connection.send(content: data, completion: .contentProcessed { [connection] _ in connection.cancel() })
+    }
+
+    private enum ParseResult {
+        case complete(HTTPRequest)
+        case incomplete
+        case invalid
     }
 
     private struct HTTPRequest {

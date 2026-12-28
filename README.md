@@ -52,7 +52,7 @@ If Codex emits a process id, the daemon uses it for the stale-session heuristic.
 
 ## HTTP API
 
-The daemon exposes three localhost endpoints:
+The daemon exposes these localhost endpoints. Timestamps are Unix seconds:
 
 ```text
 GET  /v1/health

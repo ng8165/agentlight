@@ -38,6 +38,13 @@ public struct AgentSession: Codable, Identifiable, Equatable, Sendable {
     public var processID: Int32?
     public var isStaleHeuristic: Bool
 
+    private enum CodingKeys: String, CodingKey {
+        case id, tool, cwd, label, state
+        case lastUpdated = "last_updated"
+        case processID = "process_id"
+        case isStaleHeuristic = "is_stale_heuristic"
+    }
+
     public init(
         id: String,
         tool: AgentTool,
@@ -68,6 +75,12 @@ public struct AgentEvent: Codable, Sendable {
     public var label: String?
     public var processID: Int32?
     public var event: String?
+
+    private enum CodingKeys: String, CodingKey {
+        case tool, cwd, state, timestamp, label, event
+        case sessionID = "session_id"
+        case processID = "process_id"
+    }
 
     public init(
         sessionID: String,
@@ -103,6 +116,23 @@ public enum AggregateState: Sendable, Equatable {
         case .running: "circle.fill"
         case .needsAttention: "circle.fill"
         }
+    }
+}
+
+/// The wire format shared by the daemon and its clients: timestamps are Unix seconds.
+/// Snake case keys are spelled out in each model's `CodingKeys`, because the automatic
+/// key strategies cannot round-trip names such as `sessionID`.
+public enum AgentStatusJSON {
+    public static func makeEncoder() -> JSONEncoder {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .secondsSince1970
+        return encoder
+    }
+
+    public static func makeDecoder() -> JSONDecoder {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .secondsSince1970
+        return decoder
     }
 }
 

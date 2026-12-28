@@ -62,7 +62,7 @@ public final class AgentStateStore: @unchecked Sendable {
         }
     }
 
-    private static func defaultProcessIsAlive(_ processID: Int32) -> Bool {
+    public static func defaultProcessIsAlive(_ processID: Int32) -> Bool {
         #if canImport(Darwin)
         return kill(processID, 0) == 0
         #else

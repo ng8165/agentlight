@@ -51,11 +51,8 @@ final class StatusBarAppDelegate: NSObject, NSApplicationDelegate {
 
     private func updateIcon() {
         let state = AgentStatusPolicy.aggregate(viewModel.sessions)
-        let image = NSImage(systemSymbolName: state.symbolName, accessibilityDescription: "Agent status")
-        image?.isTemplate = false
-        statusItem.button?.image = image
-        statusItem.button?.contentTintColor = state == .needsAttention ? .systemRed : state == .running ? .systemYellow : state == .healthy ? .systemGreen : .secondaryLabelColor
-        statusItem.button?.title = viewModel.sessions.contains(where: { $0.state == .awaitingInput }) ? " (viewModel.sessions.filter { $0.state == .awaitingInput }.count)" : ""
+        statusItem.button?.image = state.menuBarImage
+        statusItem.button?.title = AgentStatusPolicy.badgeText(viewModel.sessions)
     }
 }
 
@@ -88,9 +85,8 @@ final class StatusBarViewModel: ObservableObject {
     }
 
     func copyDetails(for session: AgentSession) {
-        let details = "(session.tool.displayName)\nSession: (session.id)\nDirectory: (session.cwd)"
         NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(details, forType: .string)
+        NSPasteboard.general.setString(session.clipboardDetails, forType: .string)
     }
 }
 

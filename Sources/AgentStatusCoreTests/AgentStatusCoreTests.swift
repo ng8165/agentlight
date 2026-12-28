@@ -30,3 +30,17 @@ import Testing
     _ = store.apply(AgentEvent(sessionID: "old", tool: .claude, cwd: "/tmp/project", state: .finished, timestamp: now.addingTimeInterval(-100)), now: now)
     #expect(store.snapshot(now: now, sessionTimeout: 90).isEmpty)
 }
+
+@Test func badgeCountsOnlySessionsAwaitingInput() {
+    let running = AgentSession(id: "1", tool: .claude, cwd: "/tmp/one", state: .running)
+    let waiting = AgentSession(id: "2", tool: .codex, cwd: "/tmp/two", state: .awaitingInput)
+    let alsoWaiting = AgentSession(id: "3", tool: .claude, cwd: "/tmp/three", state: .awaitingInput)
+    #expect(AgentStatusPolicy.badgeText([]) == "")
+    #expect(AgentStatusPolicy.badgeText([running]) == "")
+    #expect(AgentStatusPolicy.badgeText([running, waiting, alsoWaiting]) == " 2")
+}
+
+@Test func clipboardDetailsContainSessionValues() {
+    let session = AgentSession(id: "abc", tool: .claude, cwd: "/tmp/project", state: .running)
+    #expect(session.clipboardDetails == "Claude Code\nSession: abc\nDirectory: /tmp/project")
+}

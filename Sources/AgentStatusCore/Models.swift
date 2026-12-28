@@ -64,6 +64,11 @@ public struct AgentSession: Codable, Identifiable, Equatable, Sendable {
         self.processID = processID
         self.isStaleHeuristic = isStaleHeuristic
     }
+
+    /// Text copied to the clipboard when the session is clicked.
+    public var clipboardDetails: String {
+        "\(tool.displayName)\nSession: \(id)\nDirectory: \(cwd)"
+    }
 }
 
 public struct AgentEvent: Codable, Sendable {
@@ -145,5 +150,11 @@ public enum AgentStatusPolicy {
         if sessions.contains(where: { $0.state == .awaitingInput }) { return .needsAttention }
         if sessions.contains(where: { $0.state == .running }) { return .running }
         return .healthy
+    }
+
+    /// Text shown beside the menu bar icon: the number of sessions awaiting input, or nothing.
+    public static func badgeText(_ sessions: [AgentSession]) -> String {
+        let count = sessions.filter { $0.state == .awaitingInput }.count
+        return count == 0 ? "" : " \(count)"
     }
 }

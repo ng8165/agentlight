@@ -15,6 +15,7 @@ let package = Package(
         .target(name: "AgentStatusCore"),
         .executableTarget(name: "AgentStatusDaemon", dependencies: ["AgentStatusCore"]),
         .executableTarget(name: "AgentLightMenuBar", dependencies: ["AgentStatusCore"]),
-        .testTarget(name: "AgentStatusCoreTests", dependencies: ["AgentStatusCore"])
+        .testTarget(name: "AgentStatusCoreTests", dependencies: ["AgentStatusCore"]),
+        .testTarget(name: "AgentLightMenuBarTests", dependencies: ["AgentLightMenuBar", "AgentStatusCore"])
     ]
 )

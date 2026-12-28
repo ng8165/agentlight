@@ -50,6 +50,26 @@
         ]
       }
     ],
+    "StopFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/absolute/path/to/agentlight/hooks/agent-status-hook.py stop_failure"
+          }
+        ]
+      }
+    ],
+    "Interrupt": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/absolute/path/to/agentlight/hooks/agent-status-hook.py interrupt"
+          }
+        ]
+      }
+    ],
     "SessionEnd": [
       {
         "hooks": [

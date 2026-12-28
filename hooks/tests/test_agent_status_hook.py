@@ -66,12 +66,26 @@ class HookTests(unittest.TestCase):
         [event] = self.run_hook(CODEX_WRAPPER, "agent-turn-complete", payload)
         self.assertEqual(event["state"], "awaiting_input")
 
+    def test_stop_keeps_running_only_while_background_agents_work(self):
+        cases = [
+            ([], "finished"),
+            ([{"type": "subagent", "status": "running"}], "running"),
+            ([{"type": "shell", "status": "running"}, {"type": "workflow", "status": "running"}], "running"),
+            ([{"type": "shell", "status": "running"}], "finished"),
+            (None, "finished"),
+        ]
+        for tasks, expected in cases:
+            with self.subTest(tasks=tasks):
+                payload = json.dumps({"session_id": "s1", "cwd": "/tmp/project", "background_tasks": tasks})
+                [event] = self.run_hook(HOOK, "stop", stdin=payload)
+                self.assertEqual(event["state"], expected)
+
     def test_unusable_input_is_ignored(self):
         for stdin in ("", "not json", "[]", "{}"):
             with self.subTest(stdin=stdin):
                 self.assertEqual(self.run_hook(HOOK, "stop", stdin=stdin), [])
 
-    def test_example_settings_return_a_session_to_running_after_a_reply(self):
+    def test_example_settings_follow_a_session_through_its_states(self):
         hooks = json.loads((ROOT / "examples" / "claude-settings.json").read_text())["hooks"]
 
         def fire(name):
@@ -84,6 +98,9 @@ class HookTests(unittest.TestCase):
         self.assertEqual(fire("PostToolUse"), "running")
         self.assertEqual(fire("Stop"), "finished")
         self.assertEqual(fire("UserPromptSubmit"), "running")
+        # Neither of these is followed by a Stop event.
+        self.assertEqual(fire("Interrupt"), "finished")
+        self.assertEqual(fire("StopFailure"), "finished")
 
 
 if __name__ == "__main__":

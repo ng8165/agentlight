@@ -8,6 +8,10 @@ import time
 import urllib.request
 
 
+# Background work that means the agent is still busy after its reply ends. Shells and
+# monitors are left out because dev servers and log watchers can run indefinitely.
+AGENT_TASK_TYPES = {"subagent", "workflow", "teammate", "cloud session"}
+
 DAEMON_URL = os.environ.get("AGENT_STATUS_URL", "http://127.0.0.1:43999/v1/events")
 
 
@@ -42,6 +46,13 @@ def read_input(args):
     return str(event_name).lower(), payload
 
 
+def has_running_agents(payload):
+    tasks = payload.get("background_tasks")
+    return isinstance(tasks, list) and any(
+        isinstance(task, dict) and task.get("type") in AGENT_TASK_TYPES for task in tasks
+    )
+
+
 def main():
     tool = os.environ.get("AGENT_STATUS_TOOL", "claude").lower()
     event_name, payload = read_input(sys.argv[1:])
@@ -57,6 +68,10 @@ def main():
         "approval-requested": "awaiting_input",
         "approval_requested": "awaiting_input",
         "stop": "finished",
+        # Claude Code sends these instead of Stop when a turn is cut short.
+        "stopfailure": "finished",
+        "stop_failure": "finished",
+        "interrupt": "finished",
         "agent-turn-complete": "finished",
         "agent_turn_complete": "finished",
         "turn-ended": "finished",
@@ -73,6 +88,8 @@ def main():
         "session_end": "finished",
     }
     state = state_by_event.get(event_name, "running")
+    if event_name == "stop" and has_running_agents(payload):
+        state = "running"
     event = "session_end" if event_name in ("sessionend", "session_end") else event_name
     label = first(payload, "label", "session_name", default=os.path.basename(os.path.normpath(cwd)) or cwd)
     process_id = first(payload, "process_id", "processId", "pid")

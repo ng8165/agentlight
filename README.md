@@ -7,7 +7,7 @@ AgentLight is a local macOS menu bar traffic light for Claude Code and Codex CLI
 - `agent-status-daemon`: a localhost-only HTTP daemon with an in-memory session store.
 - `AgentLightMenuBar`: an `NSStatusItem` app that starts the daemon and polls it once per second.
 - `hooks/agent-status-hook.py`: a dependency-free Python hook adapter for Claude Code and Codex notification payloads.
-- `examples/claude-settings.json`: Claude Code hook configuration for `SessionStart`, `UserPromptSubmit`, `PostToolUse`, `Notification`, `Stop`, and `SessionEnd`.
+- `examples/claude-settings.json`: Claude Code hook configuration for `SessionStart`, `UserPromptSubmit`, `PostToolUse`, `Notification`, `Stop`, `StopFailure`, `Interrupt`, and `SessionEnd`.
 - `examples/codex-config.toml`: a conservative Codex notification example, marked version-sensitive.
 
 The daemon listens only on `127.0.0.1:43999`. The state store expires sessions after one hour. For Codex, a session that has not reported for 45 seconds is shown as “possibly waiting” only when its event includes a live `process_id`; this avoids silently treating a dead session as a prompt.
@@ -41,7 +41,9 @@ The app bundle is signed with an ad-hoc signature for local development. `LSUIEl
    chmod +x hooks/agent-status-hook.py
    ```
 
-`UserPromptSubmit` and `PostToolUse` turn a session back to running after you reply or approve a tool. If you installed an earlier version of the example, add those two entries.
+`UserPromptSubmit` and `PostToolUse` turn a session back to running after you reply or approve a tool. `Interrupt` and `StopFailure` mark it finished when you stop a turn or it ends in an API error, because Claude Code does not send `Stop` then. If you installed an earlier version of the example, add the entries you are missing.
+
+A session whose reply has ended still counts as running while its background agents work. Background shell commands do not count, since a dev server can run indefinitely.
 
 Claude hook JSON is read from stdin. The adapter extracts `session_id` and `cwd`, sends the event to the daemon, and exits successfully if AgentLight is not running so it never blocks Claude Code.
 

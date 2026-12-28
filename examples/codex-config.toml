@@ -2,8 +2,11 @@
 # accepted by the Codex CLI version installed on this Mac.
 #
 # Codex CLI notification payloads and config syntax are version-sensitive.
-# AgentLight's adapter accepts agent-turn-complete and approval-requested when
-# the installed CLI emits those event names.
+# Codex appends the event JSON as the final argument, and the adapter reads the
+# event name from it, so one entry covers every event the CLI emits.
+#
+# Codex has a single notify slot. If yours is already set, do not overwrite it:
+# point notify at a script of your own that calls both commands with "$@".
 notify = ["/absolute/path/to/agentlight/scripts/agent-status-codex-hook.sh", "agent-turn-complete"]
 
 # If your CLI exposes the experimental hook system, enable it and point the

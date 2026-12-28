@@ -10,6 +10,26 @@
         ]
       }
     ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/absolute/path/to/agentlight/hooks/agent-status-hook.py user_prompt_submit"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/absolute/path/to/agentlight/hooks/agent-status-hook.py post_tool_use"
+          }
+        ]
+      }
+    ],
     "Notification": [
       {
         "hooks": [

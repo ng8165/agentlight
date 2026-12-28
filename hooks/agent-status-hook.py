@@ -19,15 +19,34 @@ def first(payload, *keys, default=None):
     return default
 
 
+def parse_object(text):
+    try:
+        value = json.loads(text)
+    except ValueError:
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def read_input(args):
+    """Return (event name, payload). Codex appends its JSON as the last argument; Claude Code uses stdin."""
+    payload = parse_object(args[-1]) if args else None
+    if payload is not None:
+        # One notify command receives every Codex event, so trust the payload's own type.
+        event_name = first(payload, "type", default=args[0] if len(args) > 1 else "")
+    else:
+        event_name = args[0] if args else os.environ.get("AGENT_STATUS_EVENT", "")
+        try:
+            payload = parse_object(sys.stdin.read()) or {}
+        except (OSError, ValueError):
+            payload = {}
+    return str(event_name).lower(), payload
+
+
 def main():
     tool = os.environ.get("AGENT_STATUS_TOOL", "claude").lower()
-    event_name = (sys.argv[1] if len(sys.argv) > 1 else os.environ.get("AGENT_STATUS_EVENT", "")).lower()
-    try:
-        payload = json.load(sys.stdin)
-    except (json.JSONDecodeError, OSError):
-        payload = {}
+    event_name, payload = read_input(sys.argv[1:])
 
-    session_id = first(payload, "session_id", "sessionId", default=os.environ.get("AGENT_STATUS_SESSION_ID"))
+    session_id = first(payload, "session_id", "sessionId", "thread-id", "thread_id", default=os.environ.get("AGENT_STATUS_SESSION_ID"))
     cwd = first(payload, "cwd", "working_directory", "workdir", default=os.getcwd())
     if not session_id:
         # Hooks without a session id cannot be safely correlated with another agent.
@@ -44,6 +63,8 @@ def main():
         "turn_ended": "finished",
         "sessionstart": "running",
         "session_start": "running",
+        "userpromptsubmit": "running",
+        "user_prompt_submit": "running",
         "pretooluse": "running",
         "pre_tool_use": "running",
         "posttooluse": "running",

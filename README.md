@@ -7,7 +7,7 @@ AgentLight is a local macOS menu bar traffic light for Claude Code and Codex CLI
 - `agent-status-daemon`: a localhost-only HTTP daemon with an in-memory session store.
 - `AgentLightMenuBar`: an `NSStatusItem` app that starts the daemon and polls it once per second.
 - `hooks/agent-status-hook.py`: a dependency-free Python hook adapter for Claude Code and Codex notification payloads.
-- `examples/claude-settings.json`: Claude Code hook configuration for `SessionStart`, `Notification`, `Stop`, and `SessionEnd`.
+- `examples/claude-settings.json`: Claude Code hook configuration for `SessionStart`, `UserPromptSubmit`, `PostToolUse`, `Notification`, `Stop`, and `SessionEnd`.
 - `examples/codex-config.toml`: a conservative Codex notification example, marked version-sensitive.
 
 The daemon listens only on `127.0.0.1:43999`. The state store expires sessions after one hour. For Codex, a session that has not reported for 45 seconds is shown as “possibly waiting” only when its event includes a live `process_id`; this avoids silently treating a dead session as a prompt.
@@ -19,6 +19,7 @@ Requirements: macOS 13+, Swift 6 toolchain, and Python 3 for the hook adapter.
 ```sh
 swift build
 swift test
+python3 -m unittest discover -s hooks/tests
 
 # Run the daemon by itself:
 AGENT_STATUS_PORT=43999 .build/debug/agent-status-daemon
@@ -40,13 +41,15 @@ The app bundle is signed with an ad-hoc signature for local development. `LSUIEl
    chmod +x hooks/agent-status-hook.py
    ```
 
+`UserPromptSubmit` and `PostToolUse` turn a session back to running after you reply or approve a tool. If you installed an earlier version of the example, add those two entries.
+
 Claude hook JSON is read from stdin. The adapter extracts `session_id` and `cwd`, sends the event to the daemon, and exits successfully if AgentLight is not running so it never blocks Claude Code.
 
 ## Codex CLI setup
 
 Codex's `notify` and experimental hooks have changed across CLI versions, and the currently available official documentation does not define a stable payload/config reference. Confirm the installed version with `codex --version` and inspect its supported configuration before enabling the example.
 
-When supported, copy the `notify` array from `examples/codex-config.toml` into `~/.codex/config.toml`. The included wrapper sets `AGENT_STATUS_TOOL=codex` before invoking the shared adapter. If the CLI emits `approval-requested`, use that event name as the second array value with the same wrapper. The adapter accepts both hyphenated and underscored event names.
+When supported, copy the `notify` array from `examples/codex-config.toml` into `~/.codex/config.toml`. The included wrapper sets `AGENT_STATUS_TOOL=codex` before invoking the shared adapter. Codex appends the event JSON as the last argument, and the adapter takes the event name from its `type` field and the session id from `thread-id`, so one entry covers every event the CLI emits. Codex has only one `notify` slot: if yours is already in use, do not overwrite it; point it at a script that calls both commands. The adapter accepts both hyphenated and underscored event names.
 
 If Codex emits a process id, the daemon uses it for the stale-session heuristic. If it does not, AgentLight will not guess that an old session is waiting.
 
@@ -82,5 +85,5 @@ Clicking a row copies the tool, session id, and working directory to the clipboa
 
 - Install: no package install; use the Swift toolchain.
 - Build: `swift build`
-- Test: `swift test`
+- Test: `swift test` and `python3 -m unittest discover -s hooks/tests`
 - App bundle: `./scripts/build-app.sh`

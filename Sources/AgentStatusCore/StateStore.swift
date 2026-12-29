@@ -11,7 +11,7 @@ public final class AgentStateStore: @unchecked Sendable {
 
     @discardableResult
     public func apply(_ event: AgentEvent, now: Date = Date()) -> AgentSession {
-        let session = AgentSession(
+        var session = AgentSession(
             id: event.sessionID,
             tool: event.tool,
             cwd: event.cwd,
@@ -21,6 +21,7 @@ public final class AgentStateStore: @unchecked Sendable {
             processID: event.processID
         )
         lock.lock()
+        if let existing = sessions[event.sessionID] { session.startedAt = existing.startedAt }
         sessions[event.sessionID] = session
         lock.unlock()
         return session
@@ -58,7 +59,9 @@ public final class AgentStateStore: @unchecked Sendable {
         }.sorted { lhs, rhs in
             if lhs.state == .awaitingInput && rhs.state != .awaitingInput { return true }
             if lhs.state != .awaitingInput && rhs.state == .awaitingInput { return false }
-            return lhs.label.localizedCaseInsensitiveCompare(rhs.label) == .orderedAscending
+            let labelOrder = lhs.label.localizedCaseInsensitiveCompare(rhs.label)
+            if labelOrder != .orderedSame { return labelOrder == .orderedAscending }
+            return (lhs.startedAt, lhs.id) < (rhs.startedAt, rhs.id)
         }
     }
 

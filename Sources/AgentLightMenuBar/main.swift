@@ -15,6 +15,7 @@ struct AgentLightMenuBar: App {
 @MainActor
 final class StatusBarAppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem!
+    private var lights: StatusLightsController?
     private var popover: NSPopover!
     private let viewModel = StatusBarViewModel()
     let loginItem = LoginItemModel()
@@ -29,8 +30,7 @@ final class StatusBarAppDelegate: NSObject, NSApplicationDelegate {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         statusItem.button?.target = self
         statusItem.button?.action = #selector(togglePopover)
-        statusItem.button?.toolTip = "AgentLight"
-        updateIcon()
+        lights = statusItem.button.map(StatusLightsController.init)
 
         popover = NSPopover()
         popover.behavior = .transient
@@ -40,7 +40,10 @@ final class StatusBarAppDelegate: NSObject, NSApplicationDelegate {
             SettingsWindow.open()
         })
 
-        viewModel.onChange = { [weak self] in self?.updateIcon() }
+        viewModel.onChange = { [weak self] in
+            guard let self else { return }
+            lights?.show(viewModel.sessions, layout: .saved())
+        }
         viewModel.startPolling(port: port)
     }
 
@@ -52,12 +55,6 @@ final class StatusBarAppDelegate: NSObject, NSApplicationDelegate {
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
             popover.contentViewController?.view.window?.becomeKey()
         }
-    }
-
-    private func updateIcon() {
-        let state = AgentStatusPolicy.aggregate(viewModel.sessions)
-        statusItem.button?.image = state.menuBarImage
-        statusItem.button?.title = AgentStatusPolicy.badgeText(viewModel.sessions)
     }
 }
 
@@ -180,10 +177,6 @@ private struct AgentRow: View {
     }
 
     private var color: Color {
-        switch session.state {
-        case .awaitingInput: .red
-        case .running: .yellow
-        case .finished, .idle: .green
-        }
+        Color(nsColor: session.state.lightColor)
     }
 }

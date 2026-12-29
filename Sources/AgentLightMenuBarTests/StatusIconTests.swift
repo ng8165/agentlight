@@ -3,23 +3,82 @@ import AppKit
 import Testing
 @testable import AgentLightMenuBar
 
-@Test(arguments: [
-    (AggregateState.healthy, "green"), (.running, "yellow"), (.needsAttention, "red")
-])
-func iconIsDrawnInItsStateColor(state: AggregateState, expected: String) throws {
-    let image = try #require(state.menuBarImage)
+private func session(_ id: Int, _ state: AgentState) -> AgentSession {
+    AgentSession(id: "\(id)", tool: .claude, cwd: "/tmp/project", state: state,
+                 lastUpdated: Date(timeIntervalSince1970: TimeInterval(id)))
+}
+
+@MainActor
+@Test(arguments: LightsLayout.allCases)
+func eachLightIsDrawnInItsOwnStateColor(layout: LightsLayout) throws {
+    let lights = MenuBarLights(sessions: [session(1, .running), session(2, .awaitingInput), session(3, .finished)], limit: 5)
+    let image = lights.image(layout: layout)
     let bitmap = try #require(NSBitmapImageRep(
-        bitmapDataPlanes: nil, pixelsWide: 32, pixelsHigh: 32, bitsPerSample: 8, samplesPerPixel: 4,
-        hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+        bitmapDataPlanes: nil, pixelsWide: Int(image.size.width), pixelsHigh: Int(image.size.height),
+        bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+        colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
     ))
     NSGraphicsContext.saveGraphicsState()
     defer { NSGraphicsContext.restoreGraphicsState() }
     NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
-    image.draw(in: NSRect(x: 0, y: 0, width: 32, height: 32))
+    image.draw(in: NSRect(origin: .zero, size: image.size))
 
-    let center = try #require(bitmap.colorAt(x: 16, y: 16))
-    let isRed = center.redComponent > 0.6
-    let isGreen = center.greenComponent > 0.6
-    let drawn = isRed && isGreen ? "yellow" : isRed ? "red" : isGreen ? "green" : "none"
-    #expect(drawn == expected)
+    let drawn = try layout.lightRects(count: 3).map { rect in
+        // Bitmap rows count down from the top.
+        let center = try #require(bitmap.colorAt(x: Int(rect.midX), y: Int(image.size.height - rect.midY)))
+        let isRed = center.redComponent > 0.6
+        let isGreen = center.greenComponent > 0.6
+        return isRed && isGreen ? "yellow" : isRed ? "red" : isGreen ? "green" : "none"
+    }
+    #expect(drawn == ["yellow", "red", "green"])
+}
+
+@Test(arguments: LightsLayout.allCases)
+func lightsFitTheImageWithoutTouching(layout: LightsLayout) {
+    for count in 1...layout.limit {
+        let rects = layout.lightRects(count: count)
+        let bounds = NSRect(origin: .zero, size: layout.imageSize(count: count)).insetBy(dx: -0.001, dy: -0.001)
+        #expect(rects.count == count)
+        #expect(rects.allSatisfy(bounds.contains))
+        for (index, rect) in rects.enumerated() {
+            for other in rects[(index + 1)...] {
+                #expect(hypot(rect.midX - other.midX, rect.midY - other.midY) > rect.width)
+            }
+        }
+    }
+}
+
+@Test func rowGrowsWhileRingKeepsItsSize() {
+    #expect(LightsLayout.row.imageSize(count: 0) == LightsLayout.row.imageSize(count: 1))
+    #expect(LightsLayout.row.imageSize(count: 3).width > LightsLayout.row.imageSize(count: 2).width)
+    #expect(LightsLayout.ring.imageSize(count: 1) == LightsLayout.ring.imageSize(count: 8))
+}
+
+@Test func ringGoesClockwiseFromTheTop() {
+    let rects = LightsLayout.ring.lightRects(count: 4)
+    #expect(rects.max { $0.midY < $1.midY } == rects[0])
+    #expect(rects.max { $0.midX < $1.midX } == rects[1])
+    #expect(rects.min { $0.midY < $1.midY } == rects[2])
+    #expect(rects.min { $0.midX < $1.midX } == rects[3])
+}
+
+@Test func hoverAreasCoverTheirLightsWithoutOverlapping() throws {
+    let imageRect = NSRect(x: 6, y: 1, width: 43, height: 20)
+    let areas = try #require(LightsLayout.row.hoverRects(count: 3, imageRect: imageRect))
+    for (area, light) in zip(areas, LightsLayout.row.lightRects(count: 3)) {
+        #expect(area.contains(light.offsetBy(dx: imageRect.minX, dy: imageRect.minY)))
+    }
+    #expect(areas[0].maxX == areas[1].minX && areas[1].maxX == areas[2].minX)
+    #expect(LightsLayout.ring.hoverRects(count: 3, imageRect: imageRect) == nil)
+}
+
+@Test func savedLayoutFallsBackToARow() throws {
+    let name = "AgentLightTests-\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    #expect(LightsLayout.saved(in: defaults) == .row)
+    defaults.set("ring", forKey: LightsLayout.defaultsKey)
+    #expect(LightsLayout.saved(in: defaults) == .ring)
+    defaults.set("unknown", forKey: LightsLayout.defaultsKey)
+    #expect(LightsLayout.saved(in: defaults) == .row)
 }

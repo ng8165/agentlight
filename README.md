@@ -1,6 +1,6 @@
 # AgentLight
 
-AgentLight is a local macOS menu bar traffic light for Claude Code and Codex CLI sessions. It shows the worst-case state across all connected agents and lists each session with its project, tool, state, and last update.
+AgentLight is a local macOS menu bar traffic light for Claude Code and Codex CLI sessions. It shows one light per session, so you can see at a glance which one needs you, and lists each session with its project, tool, state, and last update.
 
 ## What is included
 
@@ -81,7 +81,9 @@ Example event:
 }
 ```
 
-Valid states are `running`, `awaiting_input`, `finished`, and `idle`. `awaiting_input` wins over every other session state; otherwise running is yellow, completed/idle sessions are green, and an empty store is dim gray.
+Valid states are `running`, `awaiting_input`, `finished`, and `idle`. Awaiting input is red, running is yellow, and finished or idle is green. With no sessions, the menu bar shows a gray outline.
+
+Lights stay in the order the sessions started. They can be arranged in a row, or in a ring that starts at the top and goes clockwise and takes the same space however many sessions there are. Hovering over a light in the row shows its project; hovering over the ring lists them all. A row shows up to five lights and a ring up to eight, followed by a count such as `+2`; sessions awaiting input are always shown, and finished ones are hidden first.
 
 Clicking a row copies the tool, session id, and working directory to the clipboard. This is the v1 fallback for terminal focus switching and gives enough information to find the relevant terminal manually.
 

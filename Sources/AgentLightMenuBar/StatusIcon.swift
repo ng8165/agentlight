@@ -1,21 +1,35 @@
 import AgentStatusCore
 import AppKit
 
-extension AggregateState {
-    var color: NSColor {
+extension AgentState {
+    var lightColor: NSColor {
         switch self {
-        case .noAgents: .secondaryLabelColor
-        case .healthy: .systemGreen
+        case .awaitingInput: .systemRed
         case .running: .systemYellow
-        case .needsAttention: .systemRed
+        case .finished, .idle: .systemGreen
         }
     }
+}
 
-    /// The colour is part of the image: `contentTintColor` has no effect on non-template images.
-    var menuBarImage: NSImage? {
-        let image = NSImage(systemSymbolName: symbolName, accessibilityDescription: "Agent status")?
-            .withSymbolConfiguration(NSImage.SymbolConfiguration(paletteColors: [color]))
-        image?.isTemplate = false
+extension MenuBarLights {
+    /// The colours are part of the image, because menu bar tinting applies one colour to everything.
+    @MainActor
+    func image(layout: LightsLayout) -> NSImage {
+        let states = lights.map(\.state)
+        let image = NSImage(size: layout.imageSize(count: states.count), flipped: false) { _ in
+            if states.isEmpty {
+                NSColor.secondaryLabelColor.setStroke()
+                let outline = NSBezierPath(ovalIn: layout.lightRects(count: 1)[0].insetBy(dx: 0.75, dy: 0.75))
+                outline.lineWidth = 1.5
+                outline.stroke()
+            }
+            for (state, rect) in zip(states, layout.lightRects(count: states.count)) {
+                state.lightColor.setFill()
+                NSBezierPath(ovalIn: rect).fill()
+            }
+            return true
+        }
+        image.isTemplate = false
         return image
     }
 }

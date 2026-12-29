@@ -34,12 +34,15 @@ public struct AgentSession: Codable, Identifiable, Equatable, Sendable {
     public var cwd: String
     public var label: String
     public var state: AgentState
+    /// When the first event arrived. It gives lights and rows a steady order.
+    public var startedAt: Date
     public var lastUpdated: Date
     public var processID: Int32?
     public var isStaleHeuristic: Bool
 
     private enum CodingKeys: String, CodingKey {
         case id, tool, cwd, label, state
+        case startedAt = "started_at"
         case lastUpdated = "last_updated"
         case processID = "process_id"
         case isStaleHeuristic = "is_stale_heuristic"
@@ -51,6 +54,7 @@ public struct AgentSession: Codable, Identifiable, Equatable, Sendable {
         cwd: String,
         label: String? = nil,
         state: AgentState,
+        startedAt: Date? = nil,
         lastUpdated: Date = Date(),
         processID: Int32? = nil,
         isStaleHeuristic: Bool = false
@@ -60,6 +64,7 @@ public struct AgentSession: Codable, Identifiable, Equatable, Sendable {
         self.cwd = cwd
         self.label = label ?? URL(fileURLWithPath: cwd).lastPathComponent
         self.state = state
+        self.startedAt = startedAt ?? lastUpdated
         self.lastUpdated = lastUpdated
         self.processID = processID
         self.isStaleHeuristic = isStaleHeuristic
@@ -108,22 +113,6 @@ public struct AgentEvent: Codable, Sendable {
     }
 }
 
-public enum AggregateState: Sendable, Equatable {
-    case noAgents
-    case healthy
-    case running
-    case needsAttention
-
-    public var symbolName: String {
-        switch self {
-        case .noAgents: "circle"
-        case .healthy: "circle.fill"
-        case .running: "circle.fill"
-        case .needsAttention: "circle.fill"
-        }
-    }
-}
-
 /// The wire format shared by the daemon and its clients: timestamps are Unix seconds.
 /// Snake case keys are spelled out in each model's `CodingKeys`, because the automatic
 /// key strategies cannot round-trip names such as `sessionID`.
@@ -144,17 +133,4 @@ public enum AgentStatusJSON {
 public enum AgentStatusPolicy {
     public static let defaultSessionTimeout: TimeInterval = 60 * 60
     public static let defaultCodexStaleThreshold: TimeInterval = 45
-
-    public static func aggregate(_ sessions: [AgentSession]) -> AggregateState {
-        guard !sessions.isEmpty else { return .noAgents }
-        if sessions.contains(where: { $0.state == .awaitingInput }) { return .needsAttention }
-        if sessions.contains(where: { $0.state == .running }) { return .running }
-        return .healthy
-    }
-
-    /// Text shown beside the menu bar icon: the number of sessions awaiting input, or nothing.
-    public static func badgeText(_ sessions: [AgentSession]) -> String {
-        let count = sessions.filter { $0.state == .awaitingInput }.count
-        return count == 0 ? "" : " \(count)"
-    }
 }

@@ -43,18 +43,17 @@ fi
 if [[ "${MODE}" == --install ]]; then
   INSTALLED_APP="/Applications/AgentLight.app"
   STAGED_APP="/Applications/.AgentLight.app.new"
-  BUNDLE_ID="com.agentlight.menu-bar"
 
   # Copy first, so a failed copy leaves the installed app alone.
   rm -rf "${STAGED_APP}"
   ditto "${APP_DIR}" "${STAGED_APP}"
 
-  # Quit any running copy, since only one can listen on the port.
-  is_running() { [[ "$(osascript -e "application id \"${BUNDLE_ID}\" is running")" == true ]]; }
-  if is_running; then
-    osascript -e "tell application id \"${BUNDLE_ID}\" to quit"
-    for _ in {1..20}; do is_running || break; sleep 0.5; done
-    if is_running; then
+  # Quit the installed copy and this folder's build, since only one can listen on the port.
+  # Match them by path, because copies built in other folders share the same bundle id.
+  RUNNING_COPIES="^(${INSTALLED_APP}|${APP_DIR})/Contents/MacOS/AgentLight"
+  if pkill -U "${UID}" -f "${RUNNING_COPIES}"; then
+    for _ in {1..20}; do pgrep -U "${UID}" -f "${RUNNING_COPIES}" >/dev/null || break; sleep 0.5; done
+    if pgrep -U "${UID}" -f "${RUNNING_COPIES}" >/dev/null; then
       rm -rf "${STAGED_APP}"
       echo "AgentLight did not quit. Quit it and try again." >&2
       exit 1

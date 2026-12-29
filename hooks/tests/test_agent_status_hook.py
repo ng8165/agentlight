@@ -89,9 +89,11 @@ class HookTests(unittest.TestCase):
         hooks = json.loads((ROOT / "examples" / "claude-settings.json").read_text())["hooks"]
 
         def fire(name):
-            command = hooks[name][0]["hooks"][0]["command"].replace("/absolute/path/to/agentlight", str(ROOT))
-            # The path may contain spaces, so split off only the event argument.
-            [event] = self.run_hook(*command.rsplit(" ", 1), stdin='{"session_id": "s1", "cwd": "/tmp/project"}')
+            command = hooks[name][0]["hooks"][0]["command"].replace("/Applications/AgentLight.app/Contents/Resources", str(ROOT))
+            # The path may contain spaces, so split off only the interpreter and the event argument.
+            interpreter, rest = command.split(" ", 1)
+            self.assertEqual(interpreter, "python3")
+            [event] = self.run_hook(*rest.rsplit(" ", 1), stdin='{"session_id": "s1", "cwd": "/tmp/project"}')
             return event["state"]
 
         self.assertEqual(fire("Notification"), "awaiting_input")

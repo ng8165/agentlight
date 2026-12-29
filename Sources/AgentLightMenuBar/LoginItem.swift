@@ -43,7 +43,7 @@ final class LoginItemModel: ObservableObject {
         }
         readStatus()
         // Registering can throw merely because the user has to approve it, which has its own message.
-        if needsApproval { errorMessage = nil }
+        if on && needsApproval { errorMessage = nil }
     }
 
     private func readStatus() {
@@ -63,7 +63,8 @@ struct LoginItemRow: View {
             if model.needsApproval {
                 Button("Allow AgentLight in System Settings") { SMAppService.openSystemSettingsLoginItems() }
                     .buttonStyle(.link).font(.caption)
-            } else if let message = model.errorMessage {
+            }
+            if let message = model.errorMessage {
                 Text(message).font(.caption).foregroundStyle(.red)
             }
         }

@@ -68,3 +68,13 @@ private let failure = NSError(domain: "test", code: 1, userInfo: [NSLocalizedDes
     model.refresh()
     #expect(!model.isOn)
 }
+
+@MainActor
+@Test func failedTurnOffWhileAwaitingApprovalStillExplainsWhy() {
+    let service = FakeLoginItemService(status: .requiresApproval)
+    service.error = failure
+    let model = LoginItemModel(service: service)
+    model.setOn(false)
+    #expect(model.isOn && model.needsApproval)
+    #expect(model.errorMessage == "Not allowed")
+}

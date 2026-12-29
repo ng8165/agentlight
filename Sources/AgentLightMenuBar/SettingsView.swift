@@ -10,6 +10,9 @@ struct SettingsView: View {
             Section("General") {
                 LoginItemRow(model: loginItem)
             }
+            Section("Menu bar") {
+                LightsLayoutPicker()
+            }
         }
         .formStyle(.grouped)
         .frame(width: 420)

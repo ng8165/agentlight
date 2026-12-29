@@ -83,7 +83,7 @@ Example event:
 
 Valid states are `running`, `awaiting_input`, `finished`, and `idle`. Awaiting input is red, running is yellow, and finished or idle is green. With no sessions, the menu bar shows a gray outline.
 
-Lights stay in the order the sessions started. They can be arranged in a row, or in a ring that starts at the top and goes clockwise and takes the same space however many sessions there are. Hovering over a light in the row shows its project; hovering over the ring lists them all. A row shows up to five lights and a ring up to eight, followed by a count such as `+2`; sessions awaiting input are always shown, and finished ones are hidden first.
+Lights stay in the order the sessions started. Choose in **Settings…** whether they are arranged in a row, or in a ring that starts at the top and goes clockwise and takes the same space however many sessions there are. Hovering over a light in the row shows its project; hovering over the ring lists them all. A row shows up to five lights and a ring up to eight, followed by a count such as `+2`; sessions awaiting input are always shown, and finished ones are hidden first.
 
 Clicking a row copies the tool, session id, and working directory to the clipboard. This is the v1 fallback for terminal focus switching and gives enough information to find the relevant terminal manually.
 

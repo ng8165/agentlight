@@ -52,3 +52,10 @@ private func session(_ id: String, _ state: AgentState, started: TimeInterval) -
     }
     #expect(store.snapshot(now: start.addingTimeInterval(10)).map(\.id) == ids)
 }
+
+@Test func unseenSessionsAreMarkedAndPreferredWhenSpaceIsShort() {
+    let sessions = [session("a", .finished, started: 1), session("b", .running, started: 2), session("c", .finished, started: 3)]
+    let lights = MenuBarLights(sessions: sessions, limit: 1, unseen: ["c"])
+    #expect(lights.lights.map(\.summary) == ["c: Finished, not opened yet"])
+    #expect(lights != MenuBarLights(sessions: sessions, limit: 1, unseen: []))
+}

@@ -7,6 +7,7 @@ AgentLight is a traffic light for your coding agents. It sits in the macOS menu 
 | Red | The session is waiting for your input. |
 | Yellow | The session is running. |
 | Green | The session is finished or idle. |
+| Pulsing green | The session finished and you have not looked at it yet. |
 | Gray outline | No sessions are connected. |
 
 Lights stay in the order the sessions started. In **Settings…**, choose how they are arranged:
@@ -14,11 +15,13 @@ Lights stay in the order the sessions started. In **Settings…**, choose how th
 - **Row:** shows up to five lights. Hover over a light to see its project.
 - **Ring:** shows up to eight lights, clockwise from the top, and takes the same space however many there are. Hover over it to see every project.
 
-If there are more sessions than lights, a count such as `+2` appears beside them. Sessions waiting for you are always shown, and finished ones are hidden first.
+If there are more sessions than lights, a count such as `+2` appears beside them. Sessions waiting for you are always shown, and finished ones you have already looked at are hidden first.
+
+A light pulses until you look at the finished session. A thread in the Claude desktop app pulses for as long as Claude shows it as unread, even if you marked it unread yourself. For Codex and terminal sessions, it means opening AgentLight and closing it again. With Reduce Motion on, the light is dimmed instead. To keep lights steady, turn off **Pulse unread sessions** in **Settings…**; AgentLight then does not read the Claude app's files.
 
 Click the lights to see every session with its project, tool, state, and last update. Sessions waiting for you come first. Click a session to copy its tool, session id, and working directory, which helps you find the right terminal.
 
-AgentLight runs entirely on your Mac. Its server accepts connections only from the same computer, and sessions are kept in memory, not saved to disk.
+AgentLight runs entirely on your Mac. Its server accepts connections only from the same computer, and sessions are kept in memory, not saved to disk. To know which threads are unread, it reads the Claude app's own files in `~/Library/Application Support/Claude`: each thread's ids and last opened time in `claude-code-sessions`, and the list of unread threads in `Local Storage`. It uses nothing else in them and never changes them. These formats are undocumented, so a Claude update may change them. If the unread list cannot be read, a light pulses until you open its thread.
 
 ## Install
 

@@ -68,10 +68,11 @@ def main():
         "approval-requested": "awaiting_input",
         "approval_requested": "awaiting_input",
         "stop": "finished",
-        # Claude Code sends these instead of Stop when a turn is cut short.
+        # Claude Code sends these instead of Stop when a turn is cut short. An interrupted
+        # turn is idle rather than finished, because there is no new result to look at.
         "stopfailure": "finished",
         "stop_failure": "finished",
-        "interrupt": "finished",
+        "interrupt": "idle",
         "agent-turn-complete": "finished",
         "agent_turn_complete": "finished",
         "turn-ended": "finished",

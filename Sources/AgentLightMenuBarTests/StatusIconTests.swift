@@ -82,3 +82,21 @@ func lightsFitTheImageWithoutTouching(layout: LightsLayout) {
     defaults.set("unknown", forKey: LightsLayout.defaultsKey)
     #expect(LightsLayout.saved(in: defaults) == .row)
 }
+
+@MainActor
+@Test func onlyUnseenLightsFade() throws {
+    let sessions = [session(1, .finished), session(2, .finished)]
+    let image = MenuBarLights(sessions: sessions, limit: 5, unseen: ["1"]).image(layout: .row, unseenOpacity: 0.3)
+    let bitmap = try #require(NSBitmapImageRep(
+        bitmapDataPlanes: nil, pixelsWide: Int(image.size.width), pixelsHigh: Int(image.size.height),
+        bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+        colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+    ))
+    NSGraphicsContext.saveGraphicsState()
+    defer { NSGraphicsContext.restoreGraphicsState() }
+    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+    image.draw(in: NSRect(origin: .zero, size: image.size))
+    let alphas = LightsLayout.row.lightRects(count: 2).map { bitmap.colorAt(x: Int($0.midX), y: Int($0.midY))?.alphaComponent ?? 0 }
+    #expect(abs(alphas[0] - 0.3) < 0.02)
+    #expect(alphas[1] > 0.98)
+}

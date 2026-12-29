@@ -101,7 +101,7 @@ class HookTests(unittest.TestCase):
         self.assertEqual(fire("Stop"), "finished")
         self.assertEqual(fire("UserPromptSubmit"), "running")
         # Neither of these is followed by a Stop event.
-        self.assertEqual(fire("Interrupt"), "finished")
+        self.assertEqual(fire("Interrupt"), "idle")
         self.assertEqual(fire("StopFailure"), "finished")
 
 

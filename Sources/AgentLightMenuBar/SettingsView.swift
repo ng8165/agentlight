@@ -12,6 +12,7 @@ struct SettingsView: View {
             }
             Section("Menu bar") {
                 LightsLayoutPicker()
+                PulseToggle()
             }
         }
         .formStyle(.grouped)

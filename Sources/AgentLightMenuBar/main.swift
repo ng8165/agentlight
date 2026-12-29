@@ -13,11 +13,12 @@ struct AgentLightMenuBar: App {
 }
 
 @MainActor
-final class StatusBarAppDelegate: NSObject, NSApplicationDelegate {
+final class StatusBarAppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private var statusItem: NSStatusItem!
     private var lights: StatusLightsController?
     private var popover: NSPopover!
     private let viewModel = StatusBarViewModel()
+    private let unseenSessions = UnseenSessions()
     let loginItem = LoginItemModel()
     private var server: AgentStatusHTTPServer?
 
@@ -34,6 +35,7 @@ final class StatusBarAppDelegate: NSObject, NSApplicationDelegate {
 
         popover = NSPopover()
         popover.behavior = .transient
+        popover.delegate = self
         popover.contentSize = NSSize(width: 370, height: 460)
         popover.contentViewController = NSHostingController(rootView: AgentPopover(viewModel: viewModel) { [weak self] in
             self?.popover.performClose(nil)
@@ -42,9 +44,26 @@ final class StatusBarAppDelegate: NSObject, NSApplicationDelegate {
 
         viewModel.onChange = { [weak self] in
             guard let self else { return }
-            lights?.show(viewModel.sessions, layout: .saved())
+            updateLights()
         }
         viewModel.startPolling(port: port)
+    }
+
+    private func updateLights() {
+        // With the pulse off, Claude's files are not read at all.
+        let unseen = Pulse.isEnabled() ? unseenSessions.update(viewModel.sessions) : []
+        viewModel.showUnseen(unseen)
+        lights?.show(viewModel.sessions, unseen: unseen, layout: .saved())
+    }
+
+    func popoverWillShow(_ notification: Notification) {
+        viewModel.isPopoverOpen = true
+    }
+
+    func popoverDidClose(_ notification: Notification) {
+        viewModel.isPopoverOpen = false
+        unseenSessions.popoverClosed()
+        updateLights()
     }
 
     @objc private func togglePopover() {
@@ -61,9 +80,16 @@ final class StatusBarAppDelegate: NSObject, NSApplicationDelegate {
 @MainActor
 final class StatusBarViewModel: ObservableObject {
     @Published private(set) var sessions: [AgentSession] = []
+    @Published private(set) var unseen: Set<String> = []
+    /// SwiftUI keeps animating a closed popover, so rows only pulse while it is open.
+    @Published var isPopoverOpen = false
     var onChange: (() -> Void)?
     private var timer: Timer?
     private var port: UInt16 = 43999
+
+    func showUnseen(_ ids: Set<String>) {
+        if ids != unseen { unseen = ids }
+    }
 
     func startPolling(port: UInt16) {
         self.port = port
@@ -122,7 +148,7 @@ private struct AgentPopover: View {
                 ScrollView {
                     LazyVStack(spacing: 0) {
                         ForEach(viewModel.sessions) { session in
-                            AgentRow(session: session) {
+                            AgentRow(session: session, isPulsing: viewModel.isPopoverOpen && viewModel.unseen.contains(session.id)) {
                                 viewModel.copyDetails(for: session)
                             }
                             Divider().padding(.leading, 16)
@@ -147,6 +173,7 @@ private struct AgentPopover: View {
 
 private struct AgentRow: View {
     let session: AgentSession
+    let isPulsing: Bool
     let onClick: () -> Void
 
     var body: some View {
@@ -155,6 +182,7 @@ private struct AgentRow: View {
                 Circle()
                     .fill(color)
                     .frame(width: 9, height: 9)
+                    .modifier(PulseModifier(isActive: isPulsing))
                     .padding(.top, 5)
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {

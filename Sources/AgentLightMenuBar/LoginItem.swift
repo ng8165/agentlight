@@ -58,14 +58,8 @@ struct LoginItemRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text("Open at login").font(.subheadline)
-                Spacer()
-                Toggle("Open at login", isOn: Binding(get: { model.isOn }, set: { model.setOn($0) }))
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                    .controlSize(.mini)
-            }
+            Toggle("Open at login", isOn: Binding(get: { model.isOn }, set: { model.setOn($0) }))
+                .toggleStyle(.switch)
             if model.needsApproval {
                 Button("Allow AgentLight in System Settings") { SMAppService.openSystemSettingsLoginItems() }
                     .buttonStyle(.link).font(.caption)
@@ -73,7 +67,5 @@ struct LoginItemRow: View {
                 Text(message).font(.caption).foregroundStyle(.red)
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
     }
 }

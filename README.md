@@ -31,7 +31,7 @@ open dist/AgentLight.app
 
 The app bundle is signed with an ad-hoc signature for local development. `LSUIElement` is set in `Info.plist`, so the app has no Dock icon.
 
-To start AgentLight when you log in, turn on **Open at login** in its popover. macOS remembers the app's location, so turn the switch off and on again if you move the app.
+To start AgentLight when you log in, click **Settings…** in its popover and turn on **Open at login**. macOS remembers the app's location, so turn the switch off and on again if you move the app.
 
 ## Claude Code setup
 

@@ -1,65 +1,74 @@
 # AgentLight
 
-AgentLight is a local macOS menu bar traffic light for Claude Code and Codex CLI sessions. It shows one light per session, so you can see at a glance which one needs you, and lists each session with its project, tool, state, and last update.
+AgentLight is a traffic light for your coding agents. It sits in the macOS menu bar with one light for each Claude Code or Codex CLI session, so you can see at a glance which ones are waiting for you, still working, or done.
 
-## What is included
+| Light | Meaning |
+| --- | --- |
+| Red | The session is waiting for your input. |
+| Yellow | The session is running. |
+| Green | The session is finished or idle. |
+| Gray outline | No sessions are connected. |
 
-- `agent-status-daemon`: a localhost-only HTTP daemon with an in-memory session store.
-- `AgentLightMenuBar`: an `NSStatusItem` app that starts the daemon and polls it once per second.
-- `hooks/agent-status-hook.py`: a dependency-free Python hook adapter for Claude Code and Codex notification payloads.
-- `examples/claude-settings.json`: Claude Code hook configuration for `SessionStart`, `UserPromptSubmit`, `PostToolUse`, `Notification`, `Stop`, `StopFailure`, `Interrupt`, and `SessionEnd`.
-- `examples/codex-config.toml`: a conservative Codex notification example, marked version-sensitive.
+Lights stay in the order the sessions started. In **Settings…**, choose how they are arranged:
 
-The daemon listens only on `127.0.0.1:43999`. The state store expires sessions after one hour. For Codex, a session that has not reported for 45 seconds is shown as “possibly waiting” only when its event includes a live `process_id`; this avoids silently treating a dead session as a prompt.
+- **Row:** shows up to five lights. Hover over a light to see its project.
+- **Ring:** shows up to eight lights, clockwise from the top, and takes the same space however many there are. Hover over it to see every project.
 
-## Build and run
+If there are more sessions than lights, a count such as `+2` appears beside them. Sessions waiting for you are always shown, and finished ones are hidden first.
 
-Requirements: macOS 13+, Swift 6 toolchain, and Python 3 for the hook adapter.
+Click the lights to see every session with its project, tool, state, and last update. Sessions waiting for you come first. Click a session to copy its tool, session id, and working directory, which helps you find the right terminal.
 
-```sh
-swift build
-swift test
-python3 -m unittest discover -s hooks/tests
+AgentLight runs entirely on your Mac. Its server accepts connections only from the same computer, and sessions are kept in memory, not saved to disk.
 
-# Run the daemon by itself:
-AGENT_STATUS_PORT=43999 .build/debug/agent-status-daemon
+## Install
 
-# Build a signed-for-local-use app bundle:
-./scripts/build-app.sh
-open dist/AgentLight.app
-```
+You need macOS 13 or later and Python 3. If `python3 --version` does not work in Terminal, run `xcode-select --install` to get it.
 
-The app bundle is signed with an ad-hoc signature for local development. `LSUIElement` is set in `Info.plist`, so the app has no Dock icon.
+1. Download `AgentLight.zip` from the [latest release](https://github.com/ng8165/agentlight/releases/latest) and open it to unzip the app.
+2. Move AgentLight to your **Applications** folder.
+3. Open AgentLight. macOS blocks it the first time, because the app is not notarized by Apple.
+4. Open **System Settings > Privacy & Security**, scroll down to the message about AgentLight, and click **Open Anyway**. You only need to do this once for each version you download.
 
-To start AgentLight when you log in, click **Settings…** in its popover and turn on **Open at login**. macOS remembers the app's location, so turn the switch off and on again if you move the app.
+The menu bar shows a gray outline until you connect an agent.
 
-## Claude Code setup
+If you would rather build the app yourself, see [Build from source](#build-from-source).
 
-1. Replace `/absolute/path/to/agentlight` in `examples/claude-settings.json` with this repository's absolute path.
-2. Merge the `hooks` object into `.claude/settings.json` for one project or `~/.claude/settings.json` for all projects. Do not overwrite unrelated settings.
-3. Ensure the hook is executable:
+To open AgentLight whenever you log in, click its lights in the menu bar, then **Settings…**, and turn on **Open at login**.
 
-   ```sh
-   chmod +x hooks/agent-status-hook.py
-   ```
+## Connect Claude Code
 
-`UserPromptSubmit` and `PostToolUse` turn a session back to running after you reply or approve a tool. `Interrupt` and `StopFailure` mark it finished when you stop a turn or it ends in an API error, because Claude Code does not send `Stop` then. If you installed an earlier version of the example, add the entries you are missing.
+1. Open [`examples/claude-settings.json`](examples/claude-settings.json).
+2. Merge its `hooks` object into `~/.claude/settings.json` to cover all projects, or into `.claude/settings.json` inside one project. Keep any settings and hooks you already have.
+3. Start a new Claude Code session. It appears in AgentLight as running.
 
 A session whose reply has ended still counts as running while its background agents work. Background shell commands do not count, since a dev server can run indefinitely.
 
-Claude hook JSON is read from stdin. The adapter extracts `session_id` and `cwd`, sends the event to the daemon, and exits successfully if AgentLight is not running so it never blocks Claude Code.
+If AgentLight is closed, the hooks do nothing and Claude Code carries on as normal.
 
-## Codex CLI setup
+## Connect Codex CLI
 
-Codex's `notify` and experimental hooks have changed across CLI versions, and the currently available official documentation does not define a stable payload/config reference. Confirm the installed version with `codex --version` and inspect its supported configuration before enabling the example.
+Codex's notification settings have changed between versions, so check that yours supports `notify` before you start. `codex --version` shows which version you have.
 
-When supported, copy the `notify` array from `examples/codex-config.toml` into `~/.codex/config.toml`. The included wrapper sets `AGENT_STATUS_TOOL=codex` before invoking the shared adapter. Codex appends the event JSON as the last argument, and the adapter takes the event name from its `type` field and the session id from `thread-id`, so one entry covers every event the CLI emits. Codex has only one `notify` slot: if yours is already in use, do not overwrite it; point it at a script that calls both commands. The adapter accepts both hyphenated and underscored event names.
+1. Open [`examples/codex-config.toml`](examples/codex-config.toml).
+2. Copy the `notify` line into `~/.codex/config.toml`. Codex allows only one `notify` command. If you already have one, point `notify` at a script that calls both.
 
-If Codex emits a process id, the daemon uses it for the stale-session heuristic. If it does not, AgentLight will not guess that an old session is waiting.
+A Codex session appears after its first notification. If it then sends nothing for 45 seconds, AgentLight shows it as "possibly waiting", but only when Codex reported a process id and that process is still running.
+
+## Update or uninstall
+
+To update, quit AgentLight, download the latest release, and replace the app in your Applications folder. This clears the list, and each session comes back when its agent sends the next event.
+
+To uninstall, turn off **Open at login**, quit AgentLight, and delete it from your Applications folder. Then remove its entries from your Claude Code and Codex settings.
+
+## Troubleshooting
+
+- **A session does not appear:** check that AgentLight is in your Applications folder, since the example settings run the hooks from inside it. Then start a new session.
+- **A session disappeared:** sessions are removed when Claude Code closes, or after an hour without an event.
+- **Port 43999 is already in use:** quit AgentLight and reopen it on another port with `open --env AGENT_STATUS_PORT=44000 /Applications/AgentLight.app`. Then start your agents with `AGENT_STATUS_URL=http://127.0.0.1:44000/v1/events` in their environment.
 
 ## HTTP API
 
-The daemon exposes these localhost endpoints. Timestamps are Unix seconds:
+Any tool on your Mac can read or report sessions through AgentLight's local server at `http://127.0.0.1:43999`. Timestamps are Unix seconds.
 
 ```text
 GET  /v1/health
@@ -81,15 +90,46 @@ Example event:
 }
 ```
 
-Valid states are `running`, `awaiting_input`, `finished`, and `idle`. Awaiting input is red, running is yellow, and finished or idle is green. With no sessions, the menu bar shows a gray outline.
+Valid tools are `claude` and `codex`. Valid states are `running`, `awaiting_input`, `finished`, and `idle`.
 
-Lights stay in the order the sessions started. Choose in **Settings…** whether they are arranged in a row, or in a ring that starts at the top and goes clockwise and takes the same space however many sessions there are. Hovering over a light in the row shows its project; hovering over the ring lists them all. A row shows up to five lights and a ring up to eight, followed by a count such as `+2`; sessions awaiting input are always shown, and finished ones are hidden first.
+`timestamp` and `process_id` are optional, and so are two more fields: `label`, the name shown in the list (the last part of `cwd` by default), and `event`, the hook event name. An event named `session_end` removes the session.
 
-Clicking a row copies the tool, session id, and working directory to the clipboard. This is the v1 fallback for terminal focus switching and gives enough information to find the relevant terminal manually.
+## Build from source
 
-## Project commands
+You need the Swift 6 toolchain, which is included with Xcode 16 or later. This builds AgentLight, installs it in `/Applications`, and opens it:
 
-- Install: no package install; use the Swift toolchain.
-- Build: `swift build`
-- Test: `swift test` and `python3 -m unittest discover -s hooks/tests`
-- App bundle: `./scripts/build-app.sh`
+```sh
+git clone https://github.com/ng8165/agentlight.git
+cd agentlight
+./scripts/build-app.sh --install
+```
+
+To update, run `git pull` and then the last command again.
+
+## Development
+
+```sh
+swift build
+swift test
+python3 -m unittest discover -s hooks/tests
+
+# Build dist/AgentLight.app without installing it:
+./scripts/build-app.sh
+
+# Build for Apple silicon and Intel, and create dist/AgentLight.zip:
+./scripts/build-app.sh --zip
+
+# Run the server without the menu bar app (quit the app first, since both use this port):
+.build/debug/agent-status-daemon
+```
+
+- `Sources/AgentStatusCore`: the session store, status rules, and HTTP server.
+- `Sources/AgentLightMenuBar`: the menu bar app, which runs the server itself.
+- `Sources/AgentStatusDaemon`: the server as a standalone command.
+- `hooks/agent-status-hook.py`: turns Claude Code and Codex events into AgentLight events. It has no dependencies beyond Python 3.
+- `scripts/agent-status-codex-hook.sh`: the wrapper that Codex calls.
+- `examples/`: settings to copy into Claude Code and Codex.
+
+The app is signed ad hoc and is not notarized. The build script copies the hook scripts into the app.
+
+To make a release, push a version tag such as `v0.1.0`. GitHub Actions runs the tests, builds the zip, and creates a draft release to review and publish.

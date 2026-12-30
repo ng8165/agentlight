@@ -51,7 +51,7 @@ final class StatusBarAppDelegate: NSObject, NSApplicationDelegate, NSPopoverDele
         // When unread lights look like any other, Claude's files are not read at all.
         let unseen = animation == .steady ? [] : unseenSessions.update(viewModel.sessions)
         viewModel.showUnseen(unseen)
-        lights?.show(viewModel.sessions, unseen: unseen, layout: .saved(), animation: animation)
+        lights?.show(viewModel.sessions, unseen: unseen, layout: .saved(), spacing: .saved(), animation: animation)
     }
 
     func popoverDidClose(_ notification: Notification) {

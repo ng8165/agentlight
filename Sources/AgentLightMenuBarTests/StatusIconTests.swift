@@ -33,16 +33,16 @@ func eachLightIsDrawnInItsOwnStateColor(layout: LightsLayout) throws {
     #expect(drawn == ["yellow", "red", "green"])
 }
 
-@Test(arguments: LightsLayout.allCases)
-func lightsFitTheImageAndStayApart(layout: LightsLayout) {
+@Test(arguments: LightsLayout.allCases, LightSpacing.allCases)
+func lightsFitTheImageAndStayApart(layout: LightsLayout, spacing: LightSpacing) {
     for count in 1...layout.limit {
-        let rects = layout.lightRects(count: count)
-        let bounds = NSRect(origin: .zero, size: layout.imageSize(count: count)).insetBy(dx: -0.001, dy: -0.001)
+        let rects = layout.lightRects(count: count, spacing: spacing)
+        let bounds = NSRect(origin: .zero, size: layout.imageSize(count: count, spacing: spacing)).insetBy(dx: -0.001, dy: -0.001)
         #expect(rects.count == count)
         #expect(rects.allSatisfy(bounds.contains))
         for (index, rect) in rects.enumerated() {
             for other in rects[(index + 1)...] {
-                #expect(hypot(rect.midX - other.midX, rect.midY - other.midY) >= rect.width + 2)
+                #expect(hypot(rect.midX - other.midX, rect.midY - other.midY) >= rect.width + 0.99)
             }
         }
     }
@@ -64,11 +64,13 @@ func lightsFitTheImageAndStayApart(layout: LightsLayout) {
 
 @Test func hoverAreasCoverTheirLightsWithoutOverlapping() throws {
     let imageRect = NSRect(x: 6, y: 1, width: 43, height: 20)
-    let areas = try #require(LightsLayout.row.hoverRects(count: 3, imageRect: imageRect))
-    for (area, light) in zip(areas, LightsLayout.row.lightRects(count: 3)) {
-        #expect(area.contains(light.offsetBy(dx: imageRect.minX, dy: imageRect.minY)))
+    for spacing in LightSpacing.allCases {
+        let areas = try #require(LightsLayout.row.hoverRects(count: 3, spacing: spacing, imageRect: imageRect))
+        for (area, light) in zip(areas, LightsLayout.row.lightRects(count: 3, spacing: spacing)) {
+            #expect(area.contains(light.offsetBy(dx: imageRect.minX, dy: imageRect.minY)))
+        }
+        #expect(areas[0].maxX == areas[1].minX && areas[1].maxX == areas[2].minX)
     }
-    #expect(areas[0].maxX == areas[1].minX && areas[1].maxX == areas[2].minX)
     #expect(LightsLayout.ring.hoverRects(count: 3, imageRect: imageRect) == nil)
 }
 
@@ -112,4 +114,27 @@ func lightsFitTheImageAndStayApart(layout: LightsLayout) {
     let edge = bitmap.colorAt(x: Int((light.minX + 1.4) * scale), y: Int(light.midY * scale))
     #expect(middle?.alphaComponent ?? 0 < 0.02)
     #expect(edge?.alphaComponent ?? 0 > 0.9)
+}
+
+@Test(arguments: LightsLayout.allCases)
+func eachSpacingIsWiderThanTheLast(layout: LightsLayout) {
+    for count in 2...layout.limit {
+        let gaps = LightSpacing.allCases.map { spacing in
+            let rects = layout.lightRects(count: count, spacing: spacing)
+            return hypot(rects[0].midX - rects[1].midX, rects[0].midY - rects[1].midY) - rects[0].width
+        }
+        #expect(gaps[0] + 0.9 < gaps[1] && gaps[1] + 0.9 < gaps[2])
+        #expect(layout.lightRects(count: count, spacing: .wide)[0].width >= 3.5)
+    }
+}
+
+@Test func savedSpacingFallsBackToNormal() throws {
+    let name = "AgentLightTests-\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    #expect(LightSpacing.saved(in: defaults) == .normal)
+    defaults.set("wide", forKey: LightSpacing.defaultsKey)
+    #expect(LightSpacing.saved(in: defaults) == .wide)
+    defaults.set("unknown", forKey: LightSpacing.defaultsKey)
+    #expect(LightSpacing.saved(in: defaults) == .normal)
 }

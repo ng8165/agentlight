@@ -15,6 +15,8 @@ Lights stay in the order the sessions started. In **Settings…**, choose how th
 - **Row:** shows up to five lights. Hover over a light to see its project.
 - **Ring:** shows up to eight lights, clockwise from the top, and takes the same space however many there are. Hover over it to see every project.
 
+You can also set the space between lights to **Tight**, **Normal**, or **Wide**. The ring stays the same size, so wider spacing makes its lights smaller.
+
 If there are more sessions than lights, a count such as `+2` appears beside them. Sessions waiting for you are always shown, and finished ones you have already looked at are hidden first.
 
 A light blinks until you look at the finished session. A thread in the Claude desktop app blinks for as long as Claude shows it as unread, even if you marked it unread yourself. For Codex and terminal sessions, it means opening AgentLight and closing it again.

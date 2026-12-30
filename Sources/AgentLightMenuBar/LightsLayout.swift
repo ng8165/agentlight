@@ -1,6 +1,46 @@
 import AppKit
 import SwiftUI
 
+/// How far apart the lights are.
+enum LightSpacing: String, CaseIterable, Identifiable {
+    case tight
+    case normal
+    case wide
+
+    static let defaultsKey = "lightSpacing"
+
+    static func saved(in defaults: UserDefaults = .standard) -> LightSpacing {
+        defaults.string(forKey: defaultsKey).flatMap(LightSpacing.init) ?? .normal
+    }
+
+    var id: Self { self }
+
+    var displayName: String {
+        switch self {
+        case .tight: "Tight"
+        case .normal: "Normal"
+        case .wide: "Wide"
+        }
+    }
+
+    fileprivate var rowGap: CGFloat {
+        switch self {
+        case .tight: 5
+        case .normal: 7
+        case .wide: 10
+        }
+    }
+
+    /// The ring keeps its size, so wider gaps make its lights smaller.
+    fileprivate var ringGap: CGFloat {
+        switch self {
+        case .tight: 1
+        case .normal: 2.5
+        case .wide: 3.5
+        }
+    }
+}
+
 /// How the session lights are arranged in the menu bar.
 enum LightsLayout: String, CaseIterable, Identifiable {
     case row
@@ -30,23 +70,21 @@ enum LightsLayout: String, CaseIterable, Identifiable {
     }
 
     private static let diameter: CGFloat = 11
-    private static let rowGap: CGFloat = 7
-    private static let ringGap: CGFloat = 2.5
     private static let height: CGFloat = 22
 
-    func imageSize(count: Int) -> NSSize {
+    func imageSize(count: Int, spacing: LightSpacing = .normal) -> NSSize {
         switch self {
-        case .row: NSSize(width: lightRects(count: max(count, 1)).last!.maxX, height: Self.height)
+        case .row: NSSize(width: lightRects(count: max(count, 1), spacing: spacing).last!.maxX, height: Self.height)
         case .ring: NSSize(width: Self.height, height: Self.height)
         }
     }
 
     /// Where each light is drawn inside the image, in session order.
-    func lightRects(count: Int) -> [NSRect] {
+    func lightRects(count: Int, spacing: LightSpacing = .normal) -> [NSRect] {
         switch self {
         case .row:
             return (0..<count).map { index in
-                NSRect(x: CGFloat(index) * (Self.diameter + Self.rowGap), y: (Self.height - Self.diameter) / 2,
+                NSRect(x: CGFloat(index) * (Self.diameter + spacing.rowGap), y: (Self.height - Self.diameter) / 2,
                        width: Self.diameter, height: Self.diameter)
             }
         case .ring:
@@ -55,10 +93,10 @@ enum LightsLayout: String, CaseIterable, Identifiable {
                 let edge = middle - Self.diameter / 2
                 return Array(repeating: NSRect(x: edge, y: edge, width: Self.diameter, height: Self.diameter), count: count)
             }
-            // The largest lights that fill the height while staying `ringGap` apart.
+            // The largest lights that fill the height while staying the gap apart.
             let spread = sin(.pi / CGFloat(count))
-            let radius = (Self.height + Self.ringGap) / (2 + 2 * spread)
-            let diameter = 2 * radius * spread - Self.ringGap
+            let radius = (Self.height + spacing.ringGap) / (2 + 2 * spread)
+            let diameter = 2 * radius * spread - spacing.ringGap
             // Clockwise from the top like a clock, except that a pair sits side by side.
             let start: CGFloat = count == 2 ? .pi : .pi / 2
             return (0..<count).map { index in
@@ -71,11 +109,11 @@ enum LightsLayout: String, CaseIterable, Identifiable {
 
     /// The areas that show each light's own tooltip, or nil when the lights are too small to point at
     /// and one tooltip should list them all.
-    func hoverRects(count: Int, imageRect: NSRect) -> [NSRect]? {
+    func hoverRects(count: Int, spacing: LightSpacing = .normal, imageRect: NSRect) -> [NSRect]? {
         guard self == .row else { return nil }
-        return lightRects(count: count).map { light in
-            NSRect(x: imageRect.minX + light.minX - Self.rowGap / 2, y: 0,
-                   width: light.width + Self.rowGap, height: imageRect.maxY)
+        return lightRects(count: count, spacing: spacing).map { light in
+            NSRect(x: imageRect.minX + light.minX - spacing.rowGap / 2, y: 0,
+                   width: light.width + spacing.rowGap, height: imageRect.maxY)
         }
     }
 }
@@ -87,6 +125,18 @@ struct LightsLayoutPicker: View {
     var body: some View {
         Picker("Arrange lights in a", selection: $layout) {
             ForEach(LightsLayout.allCases) { Text($0.displayName).tag($0) }
+        }
+        .pickerStyle(.segmented)
+    }
+}
+
+/// The spacing choice, for the settings window. The menu bar picks up a change within a second.
+struct LightSpacingPicker: View {
+    @AppStorage(LightSpacing.defaultsKey) private var spacing = LightSpacing.normal
+
+    var body: some View {
+        Picker("Space between lights", selection: $spacing) {
+            ForEach(LightSpacing.allCases) { Text($0.displayName).tag($0) }
         }
         .pickerStyle(.segmented)
     }

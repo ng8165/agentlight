@@ -7,6 +7,7 @@ final class StatusLightsController: NSObject {
     private let button: NSStatusBarButton
     private var current: MenuBarLights?
     private var layout = LightsLayout.row
+    private var spacing = LightSpacing.normal
     private var motion = UnreadAnimation.standard.motion()
     private var animationTimer: Timer?
     /// AppKit does not retain tooltip owners.
@@ -24,13 +25,15 @@ final class StatusLightsController: NSObject {
         show([], layout: .saved())
     }
 
-    func show(_ sessions: [AgentSession], unseen: Set<String> = [], layout: LightsLayout, animation: UnreadAnimation = .standard) {
+    func show(_ sessions: [AgentSession], unseen: Set<String> = [], layout: LightsLayout,
+              spacing: LightSpacing = .normal, animation: UnreadAnimation = .standard) {
         let lights = MenuBarLights(sessions: sessions, limit: layout.limit, unseen: unseen)
         // Sessions are polled every second, and resetting a tooltip would stop it from ever appearing.
         let motion = animation.motion(reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
-        guard lights != current || layout != self.layout || motion != self.motion else { return }
+        guard lights != current || layout != self.layout || spacing != self.spacing || motion != self.motion else { return }
         current = lights
         self.layout = layout
+        self.spacing = spacing
         self.motion = motion
         drawLights()
         button.title = lights.overflowText
@@ -44,7 +47,7 @@ final class StatusLightsController: NSObject {
         animationTimer = nil
         guard let current else { return }
         let now = Date()
-        button.image = current.image(layout: layout, unseenLook: motion.look(at: now))
+        button.image = current.image(layout: layout, spacing: spacing, unseenLook: motion.look(at: now))
         guard current.lights.contains(where: \.isUnseen), let next = motion.nextChange(after: now) else { return }
         let timer = Timer(fire: next, interval: 0, repeats: false) { [weak self] _ in
             // Scheduled on the main run loop, so it always fires on the main actor.
@@ -63,7 +66,7 @@ final class StatusLightsController: NSObject {
             return
         }
         let imageRect = cell.imageRect(forBounds: button.bounds)
-        guard let areas = layout.hoverRects(count: current.lights.count, imageRect: imageRect) else {
+        guard let areas = layout.hoverRects(count: current.lights.count, spacing: spacing, imageRect: imageRect) else {
             button.toolTip = current.lights.map(\.summary).joined(separator: "\n")
             return
         }

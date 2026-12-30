@@ -1,3 +1,5 @@
+# Only for Codex versions without hooks; otherwise use codex-hooks.json.
+#
 # Copy the notify entry into ~/.codex/config.toml after confirming the syntax
 # accepted by the Codex CLI version installed on this Mac.
 #
@@ -8,7 +10,3 @@
 # Codex has a single notify slot. If yours is already set, do not overwrite it:
 # point notify at a script of your own that calls both commands with "$@".
 notify = ["bash", "/Applications/AgentLight.app/Contents/Resources/scripts/agent-status-codex-hook.sh", "agent-turn-complete"]
-
-# If your CLI exposes the experimental hook system, enable it and point the
-# matching events at the same adapter. Keep this commented until verified.
-# codex_hooks = true

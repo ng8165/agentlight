@@ -32,7 +32,7 @@ def parse_object(text):
 
 
 def read_input(args):
-    """Return (event name, payload). Codex appends its JSON as the last argument; Claude Code uses stdin."""
+    """Return (event name, payload). Hooks send their JSON on stdin; Codex's notify appends it as the last argument."""
     payload = parse_object(args[-1]) if args else None
     if payload is not None:
         # One notify command receives every Codex event, so trust the payload's own type.
@@ -67,6 +67,7 @@ def main():
         "notification": "awaiting_input",
         "approval-requested": "awaiting_input",
         "approval_requested": "awaiting_input",
+        "permission_request": "awaiting_input",
         "stop": "finished",
         # Claude Code sends these instead of Stop when a turn is cut short. An interrupted
         # turn is idle rather than finished, because there is no new result to look at.

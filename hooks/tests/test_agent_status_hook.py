@@ -104,6 +104,29 @@ class HookTests(unittest.TestCase):
         self.assertEqual(fire("Interrupt"), "idle")
         self.assertEqual(fire("StopFailure"), "finished")
 
+    def test_example_codex_hooks_follow_a_session_through_its_states(self):
+        hooks = json.loads((ROOT / "examples" / "codex-hooks.json").read_text())["hooks"]
+        expected = {
+            "SessionStart": "running",
+            "UserPromptSubmit": "running",
+            "PermissionRequest": "awaiting_input",
+            "PostToolUse": "running",
+            "Stop": "finished",
+            "Interrupt": "idle",
+            "SessionEnd": "finished",
+        }
+        self.assertEqual(hooks.keys(), expected.keys())
+        for name, state in expected.items():
+            with self.subTest(event=name):
+                command = hooks[name][0]["hooks"][0]["command"]
+                command = command.replace("/Applications/AgentLight.app/Contents/Resources", str(ROOT))
+                interpreter, rest = command.split(" ", 1)
+                self.assertEqual(interpreter, "bash")
+                payload = json.dumps({"session_id": "t1", "cwd": "/tmp/project", "hook_event_name": name})
+                [event] = self.run_hook(*rest.rsplit(" ", 1), stdin=payload)
+                self.assertEqual((event["session_id"], event["tool"], event["state"]), ("t1", "codex", state))
+                self.assertEqual(event["event"] == "session_end", name == "SessionEnd")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,81 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash /Applications/AgentLight.app/Contents/Resources/scripts/agent-status-codex-hook.sh session_start",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash /Applications/AgentLight.app/Contents/Resources/scripts/agent-status-codex-hook.sh user_prompt_submit",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash /Applications/AgentLight.app/Contents/Resources/scripts/agent-status-codex-hook.sh permission_request",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash /Applications/AgentLight.app/Contents/Resources/scripts/agent-status-codex-hook.sh post_tool_use",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash /Applications/AgentLight.app/Contents/Resources/scripts/agent-status-codex-hook.sh stop",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Interrupt": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash /Applications/AgentLight.app/Contents/Resources/scripts/agent-status-codex-hook.sh interrupt",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash /Applications/AgentLight.app/Contents/Resources/scripts/agent-status-codex-hook.sh session_end",
+            "timeout": 3
+          }
+        ]
+      }
+    ]
+  }
+}

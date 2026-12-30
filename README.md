@@ -1,6 +1,6 @@
 # AgentLight
 
-AgentLight is a traffic light for your coding agents. It sits in the macOS menu bar with one light for each Claude Code or Codex CLI session, so you can see at a glance which ones are waiting for you, still working, or done.
+AgentLight is a traffic light for your coding agents. It sits in the macOS menu bar with one light for each Claude Code or Codex session, so you can see at a glance which ones are waiting for you, still working, or done.
 
 | Light | Meaning |
 | --- | --- |
@@ -56,14 +56,16 @@ A session whose reply has ended still counts as running while its background age
 
 If AgentLight is closed, the hooks do nothing and Claude Code carries on as normal.
 
-## Connect Codex CLI
+## Connect Codex
 
-Codex's notification settings have changed between versions, so check that yours supports `notify` before you start. `codex --version` shows which version you have.
+This works for the Codex desktop app and the CLI.
 
-1. Open [`examples/codex-config.toml`](examples/codex-config.toml).
-2. Copy the `notify` line into `~/.codex/config.toml`. Codex allows only one `notify` command. If you already have one, point `notify` at a script that calls both.
+1. Open [`examples/codex-hooks.json`](examples/codex-hooks.json).
+2. Copy it to `~/.codex/hooks.json`. If you already have that file, merge the `hooks` objects and keep the hooks you have.
+3. Codex does not run new hooks until you trust them. In the desktop app, review them in **Settings > Hooks**. In the CLI, type `/hooks`.
+4. Start a new Codex session. It appears in AgentLight as running.
 
-A Codex session appears after its first notification. If it then sends nothing for 45 seconds, AgentLight shows it as "possibly waiting", but only when Codex reported a process id and that process is still running.
+If your version of Codex does not support hooks, copy the `notify` line from [`examples/codex-config.toml`](examples/codex-config.toml) into `~/.codex/config.toml` instead. Codex then only reports when a turn finishes, so sessions never show as running. If it also reports a process id, a session that sends nothing for 45 seconds is shown as "possibly waiting" while that process is still running.
 
 ## Update or uninstall
 

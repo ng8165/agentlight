@@ -37,10 +37,6 @@ final class StatusBarAppDelegate: NSObject, NSApplicationDelegate, NSPopoverDele
         popover.behavior = .transient
         popover.delegate = self
         popover.contentSize = NSSize(width: 370, height: 460)
-        popover.contentViewController = NSHostingController(rootView: AgentPopover(viewModel: viewModel) { [weak self] in
-            self?.popover.performClose(nil)
-            SettingsWindow.open()
-        })
 
         viewModel.onChange = { [weak self] in
             guard let self else { return }
@@ -57,14 +53,18 @@ final class StatusBarAppDelegate: NSObject, NSApplicationDelegate, NSPopoverDele
         lights?.show(viewModel.sessions, unseen: unseen, layout: .saved())
     }
 
-    func popoverWillShow(_ notification: Notification) {
-        viewModel.isPopoverOpen = true
-    }
-
     func popoverDidClose(_ notification: Notification) {
-        viewModel.isPopoverOpen = false
+        popover.contentViewController = nil
         unseenSessions.popoverClosed()
         updateLights()
+    }
+
+    /// Built each time the popover opens, because SwiftUI keeps updating a closed popover's contents.
+    private func makePopoverContent() -> NSViewController {
+        NSHostingController(rootView: AgentPopover(viewModel: viewModel) { [weak self] in
+            self?.popover.performClose(nil)
+            SettingsWindow.open()
+        })
     }
 
     @objc private func togglePopover() {
@@ -72,6 +72,7 @@ final class StatusBarAppDelegate: NSObject, NSApplicationDelegate, NSPopoverDele
         if popover.isShown {
             popover.performClose(nil)
         } else {
+            popover.contentViewController = makePopoverContent()
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
             popover.contentViewController?.view.window?.becomeKey()
         }
@@ -82,8 +83,6 @@ final class StatusBarAppDelegate: NSObject, NSApplicationDelegate, NSPopoverDele
 final class StatusBarViewModel: ObservableObject {
     @Published private(set) var sessions: [AgentSession] = []
     @Published private(set) var unseen: Set<String> = []
-    /// SwiftUI keeps animating a closed popover, so rows only pulse while it is open.
-    @Published var isPopoverOpen = false
     /// Shown briefly at the bottom of the popover.
     @Published private(set) var notice: String?
     var onChange: (() -> Void)?
@@ -171,7 +170,7 @@ private struct AgentPopover: View {
                 ScrollView {
                     LazyVStack(spacing: 0) {
                         ForEach(viewModel.sessions) { session in
-                            AgentRow(session: session, isPulsing: viewModel.isPopoverOpen && viewModel.unseen.contains(session.id)) {
+                            AgentRow(session: session, isPulsing: viewModel.unseen.contains(session.id)) {
                                 viewModel.open(session)
                             }
                             .contextMenu {

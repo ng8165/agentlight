@@ -12,8 +12,8 @@ AgentLight is a traffic light for your coding agents. It sits in the macOS menu 
 
 Lights stay in the order the sessions started. In **Settings…**, choose how they are arranged:
 
-- **Row:** shows up to five lights. Hover over a light to see its project.
-- **Ring:** shows up to eight lights, clockwise from the top, and takes the same space however many there are. Hover over it to see every project.
+- **Row:** shows up to five lights. Hover over a light to see its session's name.
+- **Ring:** shows up to eight lights, clockwise from the top, and takes the same space however many there are. Hover over it to see every session's name.
 
 You can also set the space between lights to **Tight**, **Normal**, or **Wide**. The ring stays the same size, so wider spacing makes its lights smaller.
 
@@ -21,15 +21,15 @@ If there are more sessions than lights, a count such as `+2` appears beside them
 
 A light blinks until you look at the finished session. A thread in the Claude desktop app blinks for as long as Claude shows it as unread, even if you marked it unread yourself. For Codex and terminal sessions, it means opening AgentLight and closing it again.
 
-In **Settings…**, choose how unread lights stand out: a double blink, a slow blink, a pop, a pulse, or a hollow light that does not move. Each choice shows how much CPU it typically uses. If you choose **Off**, unread lights look like any other and AgentLight reads the Claude app's files only when you click a Claude session. With Reduce Motion on, lights are dimmed instead of moving.
+In **Settings…**, choose how unread lights stand out: a double blink, a slow blink, a pop, a pulse, or a hollow light that does not move. Each choice shows how much CPU it typically uses. If you choose **Off**, unread lights look like any other. With Reduce Motion on, lights are dimmed instead of moving.
 
-Click the lights to see every session with its project, tool, state, and last update. Sessions waiting for you come first.
+Click the lights to see every session with its name, folder, tool, state, and last update. Sessions waiting for you come first. The name is the thread's name in Claude or Codex; sessions without one, such as Claude Code in a terminal, are listed by folder. Hover over a session to see its full name and path.
 
 Click a session to open it in the Claude or Codex desktop app. If it is running somewhere else, such as a terminal or VS Code, clicking copies its tool, session id, and working directory instead, which helps you find the right window. You can also right-click any session and choose **Copy Details**.
 
-AgentLight runs entirely on your Mac. Its server accepts connections only from the same computer, and sessions are kept in memory, not saved to disk. To know which threads are unread, it reads the Claude app's own files in `~/Library/Application Support/Claude`: each thread's ids and last opened time in `claude-code-sessions`, and the list of unread threads in `Local Storage`. It uses nothing else in them and never changes them. These formats are undocumented, so a Claude update may change them. If the unread list cannot be read, a light blinks until you open its thread.
+AgentLight runs entirely on your Mac. Its server accepts connections only from the same computer, and sessions are kept in memory, not saved to disk. To show thread names and know which threads are unread, it reads the Claude app's own files in `~/Library/Application Support/Claude`: each thread's ids, name, and last opened time in `claude-code-sessions`, and the list of unread threads in `Local Storage`. It uses nothing else in them and never changes them. These formats are undocumented, so a Claude update may change them. If the unread list cannot be read, a light blinks until you open its thread.
 
-When you click a Codex session, AgentLight reads the first line of that chat's file in `~/.codex/sessions` to see whether it was started in the desktop app.
+For Codex, AgentLight reads thread names from `~/.codex/session_index.jsonl`. When you click a Codex session, it also reads the first line of that chat's file in `~/.codex/sessions` to see whether it was started in the desktop app.
 
 ## Install
 

@@ -28,9 +28,8 @@ final class UnseenSessions {
     }
 
     convenience init() {
-        let threads = ClaudeThreads()
         let unread = ClaudeUnreadList()
-        self.init(threads: threads.current, unreadList: unread.current) {
+        self.init(threads: ClaudeThreads.shared.current, unreadList: unread.current) {
             NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.anthropic.claudefordesktop"
         }
     }

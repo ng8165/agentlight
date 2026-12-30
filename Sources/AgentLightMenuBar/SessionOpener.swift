@@ -30,7 +30,7 @@ struct SessionOpener {
 extension SessionOpener {
     init() {
         self.init(
-            claudeThreadID: { ClaudeThreads().current()[$0]?.id },
+            claudeThreadID: { ClaudeThreads.shared.current()[$0]?.id },
             isCodexAppThread: { CodexThreads.startedInApp($0) },
             openURL: { NSWorkspace.shared.open($0) }
         )

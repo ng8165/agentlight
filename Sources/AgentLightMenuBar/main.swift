@@ -48,7 +48,7 @@ final class StatusBarAppDelegate: NSObject, NSApplicationDelegate, NSPopoverDele
 
     private func updateLights() {
         let animation = UnreadAnimation.saved()
-        // When unread lights look like any other, Claude's files are not read at all.
+        // When unread lights look like any other, there is no need to work out which are unread.
         let unseen = animation == .steady ? [] : unseenSessions.update(viewModel.sessions)
         viewModel.showUnseen(unseen)
         lights?.show(viewModel.sessions, unseen: unseen, layout: .saved(), spacing: .saved(), animation: animation)
@@ -88,6 +88,7 @@ final class StatusBarViewModel: ObservableObject {
     @Published private(set) var notice: String?
     var onChange: (() -> Void)?
     var onOpenSession: (() -> Void)?
+    private let names = SessionNames()
     private let opener = SessionOpener()
     private var noticeTimer: Timer?
     private var timer: Timer?
@@ -112,8 +113,9 @@ final class StatusBarViewModel: ObservableObject {
             guard let data else { return }
             guard let sessions = try? AgentStatusJSON.makeDecoder().decode([AgentSession].self, from: data) else { return }
             Task { @MainActor [weak self] in
-                self?.sessions = sessions
-                self?.onChange?()
+                guard let self else { return }
+                self.sessions = names.label(sessions)
+                onChange?()
             }
         }.resume()
     }
@@ -212,13 +214,16 @@ private struct AgentRow: View {
                     .padding(.top, 5)
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
-                        Text(session.label).font(.headline)
+                        Text(session.label).font(.headline).lineLimit(1)
                         Spacer()
                         Text(session.tool.displayName).font(.caption).foregroundStyle(.secondary)
                     }
+                    // A session without a thread name is already labelled with its folder.
+                    if folder != session.label {
+                        Text(folder).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
                     Text(session.state.displayName + (session.isStaleHeuristic ? " (possibly waiting)" : ""))
                         .font(.subheadline).foregroundStyle(color)
-                    Text(session.cwd).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     Text("Updated \(session.lastUpdated, style: .relative) ago")
                         .font(.caption2).foregroundStyle(.secondary)
                 }
@@ -228,7 +233,10 @@ private struct AgentRow: View {
             .padding(.vertical, 12)
         }
         .buttonStyle(.plain)
+        .help("\(session.label)\n\(session.cwd)")
     }
+
+    private var folder: String { URL(fileURLWithPath: session.cwd).lastPathComponent }
 
     private var color: Color {
         Color(nsColor: session.state.lightColor)

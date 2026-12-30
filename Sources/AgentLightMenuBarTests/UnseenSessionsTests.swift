@@ -141,19 +141,21 @@ private final class FakeClaude {
         try Data(text.utf8).write(to: file)
         try FileManager.default.setAttributes([.modificationDate: time(modified)], ofItemAtPath: file.path)
     }
-    func thread(_ id: String, opened: TimeInterval) -> ClaudeThreads.Thread { .init(id: id, lastOpened: time(opened)) }
-    try write("local_1.json", #"{"sessionId":"local_1","cliSessionId":"a","lastFocusedAt":1000000500,"title":"Ignored"}"#, modified: 1)
+    func thread(_ id: String, opened: TimeInterval, title: String) -> ClaudeThreads.Thread {
+        .init(id: id, lastOpened: time(opened), title: title)
+    }
+    try write("local_1.json", #"{"sessionId":"local_1","cliSessionId":"a","lastFocusedAt":1000000500,"title":"First","model":"ignored"}"#, modified: 1)
     try write("local_2.json", #"{"sessionId":"local_2","cliSessionId":"b"}"#, modified: 1)
     try write("local_3.json", "not json", modified: 1)
     try write("other.json", #"{"sessionId":"x","cliSessionId":"c","lastFocusedAt":1000000500}"#, modified: 1)
 
     let threads = ClaudeThreads(directory: directory)
     let neverOpened = ClaudeThreads.Thread(id: "local_2", lastOpened: .distantPast)
-    #expect(threads.current() == ["a": thread("local_1", opened: 0.5), "b": neverOpened])
-    try write("local_1.json", #"{"sessionId":"local_1","cliSessionId":"a","lastFocusedAt":1000009000}"#, modified: 2)
-    #expect(threads.current() == ["a": thread("local_1", opened: 9), "b": neverOpened])
+    #expect(threads.current() == ["a": thread("local_1", opened: 0.5, title: "First"), "b": neverOpened])
+    try write("local_1.json", #"{"sessionId":"local_1","cliSessionId":"a","lastFocusedAt":1000009000,"title":"Renamed"}"#, modified: 2)
+    #expect(threads.current() == ["a": thread("local_1", opened: 9, title: "Renamed"), "b": neverOpened])
     // Caught halfway through being written.
     try write("local_1.json", #"{"sessionId":"local_1","#, modified: 3)
-    #expect(threads.current() == ["a": thread("local_1", opened: 9), "b": neverOpened])
+    #expect(threads.current() == ["a": thread("local_1", opened: 9, title: "Renamed"), "b": neverOpened])
     #expect(ClaudeThreads(directory: directory.appending(path: "missing")).current() == [:])
 }

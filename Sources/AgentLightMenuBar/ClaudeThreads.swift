@@ -1,11 +1,13 @@
 import Foundation
 
-/// Reads which Claude Code threads the Claude desktop app has, and when each was last opened.
+/// Reads which Claude Code threads the Claude desktop app has, what they are called, and when each was last opened.
 ///
 /// The app keeps one JSON file per thread. The format is not documented, so anything unexpected is
 /// skipped, and threads that cannot be found are treated like sessions from outside the app.
 @MainActor
 final class ClaudeThreads {
+    /// Shared so that everything that needs the threads uses the same cache.
+    static let shared = ClaudeThreads()
     static let defaultDirectory = FileManager.default.homeDirectoryForCurrentUser
         .appending(path: "Library/Application Support/Claude/claude-code-sessions")
 
@@ -13,6 +15,7 @@ final class ClaudeThreads {
         /// The app's own id for the thread.
         let id: String
         let lastOpened: Date
+        var title: String?
     }
 
     /// Only these fields are read.
@@ -20,6 +23,7 @@ final class ClaudeThreads {
         let sessionId: String
         let cliSessionId: String
         let lastFocusedAt: Double? // Unix milliseconds
+        let title: String?
     }
 
     private let directory: URL
@@ -51,7 +55,7 @@ final class ClaudeThreads {
         for record in updated.values.compactMap(\.record) {
             let opened = record.lastFocusedAt.map { Date(timeIntervalSince1970: $0 / 1000) } ?? .distantPast
             if let existing = threads[record.cliSessionId], existing.lastOpened > opened { continue }
-            threads[record.cliSessionId] = Thread(id: record.sessionId, lastOpened: opened)
+            threads[record.cliSessionId] = Thread(id: record.sessionId, lastOpened: opened, title: record.title)
         }
         return threads
     }

@@ -34,7 +34,7 @@ func eachLightIsDrawnInItsOwnStateColor(layout: LightsLayout) throws {
 }
 
 @Test(arguments: LightsLayout.allCases)
-func lightsFitTheImageWithoutTouching(layout: LightsLayout) {
+func lightsFitTheImageAndStayApart(layout: LightsLayout) {
     for count in 1...layout.limit {
         let rects = layout.lightRects(count: count)
         let bounds = NSRect(origin: .zero, size: layout.imageSize(count: count)).insetBy(dx: -0.001, dy: -0.001)
@@ -42,7 +42,7 @@ func lightsFitTheImageWithoutTouching(layout: LightsLayout) {
         #expect(rects.allSatisfy(bounds.contains))
         for (index, rect) in rects.enumerated() {
             for other in rects[(index + 1)...] {
-                #expect(hypot(rect.midX - other.midX, rect.midY - other.midY) > rect.width)
+                #expect(hypot(rect.midX - other.midX, rect.midY - other.midY) >= rect.width + 2)
             }
         }
     }
@@ -86,7 +86,7 @@ func lightsFitTheImageWithoutTouching(layout: LightsLayout) {
 @MainActor
 @Test func onlyUnseenLightsFade() throws {
     let sessions = [session(1, .finished), session(2, .finished)]
-    let image = MenuBarLights(sessions: sessions, limit: 5, unseen: ["1"]).image(layout: .row, unseenOpacity: 0.3)
+    let image = MenuBarLights(sessions: sessions, limit: 5, unseen: ["1"]).image(layout: .row, unseenLook: LightLook(opacity: 0.3))
     let bitmap = try #require(NSBitmapImageRep(
         bitmapDataPlanes: nil, pixelsWide: Int(image.size.width), pixelsHigh: Int(image.size.height),
         bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
@@ -99,4 +99,17 @@ func lightsFitTheImageWithoutTouching(layout: LightsLayout) {
     let alphas = LightsLayout.row.lightRects(count: 2).map { bitmap.colorAt(x: Int($0.midX), y: Int($0.midY))?.alphaComponent ?? 0 }
     #expect(abs(alphas[0] - 0.3) < 0.02)
     #expect(alphas[1] > 0.98)
+}
+
+@MainActor
+@Test func hollowLightsHaveAnEmptyMiddle() throws {
+    let image = MenuBarLights(sessions: [session(1, .finished)], limit: 5, unseen: ["1"])
+        .image(layout: .row, unseenLook: LightLook(isHollow: true))
+    let bitmap = try #require(image.tiffRepresentation.flatMap(NSBitmapImageRep.init))
+    let scale = CGFloat(bitmap.pixelsWide) / image.size.width
+    let light = LightsLayout.row.lightRects(count: 1)[0]
+    let middle = bitmap.colorAt(x: Int(light.midX * scale), y: Int(light.midY * scale))
+    let edge = bitmap.colorAt(x: Int((light.minX + 1.4) * scale), y: Int(light.midY * scale))
+    #expect(middle?.alphaComponent ?? 0 < 0.02)
+    #expect(edge?.alphaComponent ?? 0 > 0.9)
 }

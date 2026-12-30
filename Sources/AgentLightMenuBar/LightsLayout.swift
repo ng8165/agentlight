@@ -30,9 +30,9 @@ enum LightsLayout: String, CaseIterable, Identifiable {
     }
 
     private static let diameter: CGFloat = 11
-    private static let rowGap: CGFloat = 5
-    private static let ringGap: CGFloat = 1
-    private static let height: CGFloat = 20
+    private static let rowGap: CGFloat = 7
+    private static let ringGap: CGFloat = 2.5
+    private static let height: CGFloat = 22
 
     func imageSize(count: Int) -> NSSize {
         switch self {

@@ -157,21 +157,3 @@ private final class FakeClaude {
     #expect(threads.current() == ["a": thread("local_1", opened: 9), "b": neverOpened])
     #expect(ClaudeThreads(directory: directory.appending(path: "missing")).current() == [:])
 }
-
-@Test func pulseFadesDownAndBackWithoutDisappearing() {
-    #expect(abs(Pulse.opacity(at: 0) - 1) < 0.001)
-    #expect(abs(Pulse.opacity(at: Pulse.period / 2) - Pulse.lowestOpacity) < 0.001)
-    #expect(abs(Pulse.opacity(at: Pulse.period) - 1) < 0.001)
-    #expect(Pulse.lowestOpacity > 0)
-}
-
-@Test func pulseIsOnUntilItIsTurnedOff() throws {
-    let name = "AgentLightTests-\(UUID().uuidString)"
-    let defaults = try #require(UserDefaults(suiteName: name))
-    defer { defaults.removePersistentDomain(forName: name) }
-    #expect(Pulse.isEnabled(in: defaults))
-    defaults.set(false, forKey: Pulse.defaultsKey)
-    #expect(!Pulse.isEnabled(in: defaults))
-    defaults.set(true, forKey: Pulse.defaultsKey)
-    #expect(Pulse.isEnabled(in: defaults))
-}

@@ -7,7 +7,8 @@ final class StatusLightsController: NSObject {
     private let button: NSStatusBarButton
     private var current: MenuBarLights?
     private var layout = LightsLayout.row
-    private var pulseTimer: Timer?
+    private var motion = UnreadAnimation.standard.motion()
+    private var animationTimer: Timer?
     /// AppKit does not retain tooltip owners.
     private var tooltips: [NSString] = []
 
@@ -23,42 +24,35 @@ final class StatusLightsController: NSObject {
         show([], layout: .saved())
     }
 
-    func show(_ sessions: [AgentSession], unseen: Set<String> = [], layout: LightsLayout) {
+    func show(_ sessions: [AgentSession], unseen: Set<String> = [], layout: LightsLayout, animation: UnreadAnimation = .standard) {
         let lights = MenuBarLights(sessions: sessions, limit: layout.limit, unseen: unseen)
         // Sessions are polled every second, and resetting a tooltip would stop it from ever appearing.
-        guard lights != current || layout != self.layout else { return }
+        let motion = animation.motion(reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        guard lights != current || layout != self.layout || motion != self.motion else { return }
         current = lights
         self.layout = layout
-        updatePulse()
+        self.motion = motion
         drawLights()
         button.title = lights.overflowText
         button.setAccessibilityLabel(lights.accessibilityLabel)
         updateTooltips()
     }
 
-    /// The timer runs only while a light is pulsing.
-    private func updatePulse() {
-        guard current?.lights.contains(where: \.isUnseen) == true else {
-            pulseTimer?.invalidate()
-            pulseTimer = nil
-            return
-        }
-        guard pulseTimer == nil else { return }
-        let timer = Timer(timeInterval: Pulse.menuBarFrameInterval, repeats: true) { [weak self] _ in
+    /// Draws the lights, then waits until an unread one next changes.
+    private func drawLights() {
+        animationTimer?.invalidate()
+        animationTimer = nil
+        guard let current else { return }
+        let now = Date()
+        button.image = current.image(layout: layout, unseenLook: motion.look(at: now))
+        guard current.lights.contains(where: \.isUnseen), let next = motion.nextChange(after: now) else { return }
+        let timer = Timer(fire: next, interval: 0, repeats: false) { [weak self] _ in
             // Scheduled on the main run loop, so it always fires on the main actor.
             MainActor.assumeIsolated { self?.drawLights() }
         }
         // Common modes keep it going while a menu is open.
         RunLoop.main.add(timer, forMode: .common)
-        pulseTimer = timer
-    }
-
-    private func drawLights() {
-        guard let current else { return }
-        let opacity = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-            ? Pulse.stillOpacity
-            : Pulse.opacity(at: Date())
-        button.image = current.image(layout: layout, unseenOpacity: opacity)
+        animationTimer = timer
     }
 
     @objc private func updateTooltips() {

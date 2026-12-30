@@ -47,10 +47,11 @@ final class StatusBarAppDelegate: NSObject, NSApplicationDelegate, NSPopoverDele
     }
 
     private func updateLights() {
-        // With the pulse off, Claude's files are not read at all.
-        let unseen = Pulse.isEnabled() ? unseenSessions.update(viewModel.sessions) : []
+        let animation = UnreadAnimation.saved()
+        // When unread lights look like any other, Claude's files are not read at all.
+        let unseen = animation == .steady ? [] : unseenSessions.update(viewModel.sessions)
         viewModel.showUnseen(unseen)
-        lights?.show(viewModel.sessions, unseen: unseen, layout: .saved())
+        lights?.show(viewModel.sessions, unseen: unseen, layout: .saved(), animation: animation)
     }
 
     func popoverDidClose(_ notification: Notification) {
@@ -170,7 +171,7 @@ private struct AgentPopover: View {
                 ScrollView {
                     LazyVStack(spacing: 0) {
                         ForEach(viewModel.sessions) { session in
-                            AgentRow(session: session, isPulsing: viewModel.unseen.contains(session.id)) {
+                            AgentRow(session: session, isUnseen: viewModel.unseen.contains(session.id)) {
                                 viewModel.open(session)
                             }
                             .contextMenu {
@@ -199,16 +200,15 @@ private struct AgentPopover: View {
 
 private struct AgentRow: View {
     let session: AgentSession
-    let isPulsing: Bool
+    let isUnseen: Bool
     let onClick: () -> Void
+    @AppStorage(UnreadAnimation.defaultsKey) private var animation = UnreadAnimation.standard
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: onClick) {
             HStack(alignment: .top, spacing: 10) {
-                Circle()
-                    .fill(color)
-                    .frame(width: 9, height: 9)
-                    .modifier(PulseModifier(isActive: isPulsing))
+                StatusLight(color: color, motion: isUnseen ? animation.motion(isSmooth: true, reduceMotion: reduceMotion) : nil)
                     .padding(.top, 5)
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {

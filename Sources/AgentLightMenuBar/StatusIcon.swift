@@ -13,9 +13,9 @@ extension AgentState {
 
 extension MenuBarLights {
     /// The colours are part of the image, because menu bar tinting applies one colour to everything.
-    /// Unseen lights are drawn with `unseenOpacity`, which the pulse varies over time.
+    /// Unseen lights are drawn with `unseenLook`, which the animation varies over time.
     @MainActor
-    func image(layout: LightsLayout, unseenOpacity: CGFloat = 1) -> NSImage {
+    func image(layout: LightsLayout, unseenLook: LightLook = LightLook()) -> NSImage {
         let lights = lights
         let image = NSImage(size: layout.imageSize(count: lights.count), flipped: false) { _ in
             if lights.isEmpty {
@@ -25,8 +25,19 @@ extension MenuBarLights {
                 outline.stroke()
             }
             for (light, rect) in zip(lights, layout.lightRects(count: lights.count)) {
-                light.state.lightColor.withAlphaComponent(light.isUnseen ? unseenOpacity : 1).setFill()
-                NSBezierPath(ovalIn: rect).fill()
+                let look = light.isUnseen ? unseenLook : LightLook()
+                let color = light.state.lightColor.withAlphaComponent(look.opacity)
+                if look.isHollow {
+                    let width = rect.width * LightLook.outlineShare
+                    let outline = NSBezierPath(ovalIn: rect.insetBy(dx: width / 2, dy: width / 2))
+                    outline.lineWidth = width
+                    color.setStroke()
+                    outline.stroke()
+                } else {
+                    let inset = rect.width * (1 - look.scale) / 2
+                    color.setFill()
+                    NSBezierPath(ovalIn: rect.insetBy(dx: inset, dy: inset)).fill()
+                }
             }
             return true
         }

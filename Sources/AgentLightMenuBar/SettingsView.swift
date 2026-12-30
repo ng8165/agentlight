@@ -12,7 +12,18 @@ struct SettingsView: View {
             }
             Section("Menu bar") {
                 LightsLayoutPicker()
-                PulseToggle()
+            }
+            Section {
+                UnreadAnimationPicker()
+            } header: {
+                HStack {
+                    Text("Unread sessions")
+                    Spacer()
+                    Text("CPU use").font(.caption).foregroundStyle(.secondary)
+                }
+            } footer: {
+                Text("Typical CPU use of AgentLight while a session is unread. It varies from Mac to Mac.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)

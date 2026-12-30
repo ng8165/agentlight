@@ -17,11 +17,15 @@ Lights stay in the order the sessions started. In **Settings…**, choose how th
 
 If there are more sessions than lights, a count such as `+2` appears beside them. Sessions waiting for you are always shown, and finished ones you have already looked at are hidden first.
 
-A light pulses until you look at the finished session. A thread in the Claude desktop app pulses for as long as Claude shows it as unread, even if you marked it unread yourself. For Codex and terminal sessions, it means opening AgentLight and closing it again. With Reduce Motion on, the light is dimmed instead. To keep lights steady, turn off **Pulse unread sessions** in **Settings…**; AgentLight then does not read the Claude app's files.
+A light pulses until you look at the finished session. A thread in the Claude desktop app pulses for as long as Claude shows it as unread, even if you marked it unread yourself. For Codex and terminal sessions, it means opening AgentLight and closing it again. With Reduce Motion on, the light is dimmed instead. To keep lights steady, turn off **Pulse unread sessions** in **Settings…**; AgentLight then reads the Claude app's files only when you click a Claude session.
 
-Click the lights to see every session with its project, tool, state, and last update. Sessions waiting for you come first. Click a session to copy its tool, session id, and working directory, which helps you find the right terminal.
+Click the lights to see every session with its project, tool, state, and last update. Sessions waiting for you come first.
+
+Click a session to open it in the Claude or Codex desktop app. If it is running somewhere else, such as a terminal or VS Code, clicking copies its tool, session id, and working directory instead, which helps you find the right window. You can also right-click any session and choose **Copy Details**.
 
 AgentLight runs entirely on your Mac. Its server accepts connections only from the same computer, and sessions are kept in memory, not saved to disk. To know which threads are unread, it reads the Claude app's own files in `~/Library/Application Support/Claude`: each thread's ids and last opened time in `claude-code-sessions`, and the list of unread threads in `Local Storage`. It uses nothing else in them and never changes them. These formats are undocumented, so a Claude update may change them. If the unread list cannot be read, a light pulses until you open its thread.
+
+When you click a Codex session, AgentLight reads the first line of that chat's file in `~/.codex/sessions` to see whether it was started in the desktop app.
 
 ## Install
 

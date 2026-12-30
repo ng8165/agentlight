@@ -46,6 +46,7 @@ final class StatusBarAppDelegate: NSObject, NSApplicationDelegate, NSPopoverDele
             guard let self else { return }
             updateLights()
         }
+        viewModel.onOpenSession = { [weak self] in self?.popover.performClose(nil) }
         viewModel.startPolling(port: port)
     }
 
@@ -83,7 +84,12 @@ final class StatusBarViewModel: ObservableObject {
     @Published private(set) var unseen: Set<String> = []
     /// SwiftUI keeps animating a closed popover, so rows only pulse while it is open.
     @Published var isPopoverOpen = false
+    /// Shown briefly at the bottom of the popover.
+    @Published private(set) var notice: String?
     var onChange: (() -> Void)?
+    var onOpenSession: (() -> Void)?
+    private let opener = SessionOpener()
+    private var noticeTimer: Timer?
     private var timer: Timer?
     private var port: UInt16 = 43999
 
@@ -110,6 +116,23 @@ final class StatusBarViewModel: ObservableObject {
                 self?.onChange?()
             }
         }.resume()
+    }
+
+    func open(_ session: AgentSession) {
+        if opener.open(session) {
+            onOpenSession?()
+        } else {
+            copyDetails(for: session)
+            show(notice: "Not in a desktop app, so its details were copied")
+        }
+    }
+
+    private func show(notice text: String) {
+        notice = text
+        noticeTimer?.invalidate()
+        noticeTimer = Timer.scheduledTimer(withTimeInterval: 4, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.notice = nil }
+        }
     }
 
     func copyDetails(for session: AgentSession) {
@@ -149,7 +172,11 @@ private struct AgentPopover: View {
                     LazyVStack(spacing: 0) {
                         ForEach(viewModel.sessions) { session in
                             AgentRow(session: session, isPulsing: viewModel.isPopoverOpen && viewModel.unseen.contains(session.id)) {
-                                viewModel.copyDetails(for: session)
+                                viewModel.open(session)
+                            }
+                            .contextMenu {
+                                Button("Open") { viewModel.open(session) }
+                                Button("Copy Details") { viewModel.copyDetails(for: session) }
                             }
                             Divider().padding(.leading, 16)
                         }
@@ -159,7 +186,7 @@ private struct AgentPopover: View {
 
             Divider()
             HStack {
-                Text("Click an agent to copy its session details")
+                Text(viewModel.notice ?? "Click an agent to open it")
                     .font(.caption2).foregroundStyle(.secondary)
                 Spacer()
                 Button("Settings…", action: onOpenSettings).buttonStyle(.borderless)
